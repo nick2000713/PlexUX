@@ -224,7 +224,7 @@ python3 pkc/tests/test_texts.py
 |---|---|
 | `skin/` | `skin.plexux`: patches for a pinned version of [Arctic Fuse 3](https://github.com/jurialmunkey/skin.arctic.fuse.3) |
 | `script.plexux.helper/` | pages, search, home rows, playback controls |
-| `pkc/` | patches for a pinned version of [PlexKodiConnect](https://github.com/croneter/PlexKodiConnect), among them open pull requests |
+| `pkc/` | patches for a pinned version of [PlexKodiConnect](https://github.com/croneter/PlexKodiConnect), the same as in [my fork of it](https://github.com/nick2000713/PlexKodiConnect) |
 | `native/` | the Rust programs |
 
 The originals are not in here. The build fetches them at the pinned version and applies the patches; a patch that no longer

@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nick2000713 <81333562+nick2000713@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 18:02:41 +0100
+Subject: [PATCH] Readme and links of the fork
+
+Says what is different from the original, where to get it and where to report problems.
+---
+ .github/ISSUE_TEMPLATE/bug_report.md |  2 +-
+ README.md                            | 36 ++++++++++++++++++++++++++++
+ addon.xml                            |  4 ++--
+ resources/lib/initialsetup.py        |  2 +-
+ 4 files changed, 40 insertions(+), 4 deletions(-)
+
+diff --git a/.github/ISSUE_TEMPLATE/bug_report.md b/.github/ISSUE_TEMPLATE/bug_report.md
+index 80c65685..3219069b 100644
+--- a/.github/ISSUE_TEMPLATE/bug_report.md
++++ b/.github/ISSUE_TEMPLATE/bug_report.md
+@@ -11,7 +11,7 @@ assignees: ''
+ * I did try to restart Kodi :-)
+ * I checked the [PKC Frequently Asked Questions on the PKC wiki](https://github.com/croneter/PlexKodiConnect/wiki/faq)
+ * I did try to reset the Kodi database by going to `PKC Settings -> Advanced -> "Reset the database and optionally reset PlexKodiConnect"` and then hitting YES, NO
+-* I did check the [existing issues on Github](https://github.com/croneter/PlexKodiConnect/issues)
++* I did check the [existing issues of this fork](https://github.com/nick2000713/PlexKodiConnect/issues)
+ 
+ ## Describe the bug
+ A clear and concise description of what the bug is.
+diff --git a/README.md b/README.md
+index 9eeda3e4..1dc7ac04 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,39 @@
++# PlexKodiConnect, a fork that goes on
++
++This is a fork of [PlexKodiConnect by croneter](https://github.com/croneter/PlexKodiConnect), maintained by
++[nick2000713](https://github.com/nick2000713). The original has had no new commit since April 2026, and I use this add-on every
++day. So I keep it running here: Kodi 22, bug fixes, speed. Thank you croneter, and everybody who worked on it, for all the years
++before.
++
++**What is different from 3.12.6**
++
++- Works with Kodi 22: stream infos ([#2248](https://github.com/croneter/PlexKodiConnect/pull/2248)), no crash from reused Python interpreters
++- The sync after a start only writes what has changed, instead of the watched state of every title again
++- Smaller queues in the full sync, for boxes with little memory
++- Artwork is cached without Kodi's web server, and logos come straight from Plex
++- Ratings given in Plex arrive in Kodi
++- Resume points, watched state and transcoding: the open pull requests [#2246](https://github.com/croneter/PlexKodiConnect/pull/2246), [#2249](https://github.com/croneter/PlexKodiConnect/pull/2249), [#2257](https://github.com/croneter/PlexKodiConnect/pull/2257), [#2258](https://github.com/croneter/PlexKodiConnect/pull/2258), [#2259](https://github.com/croneter/PlexKodiConnect/pull/2259), [#2261](https://github.com/croneter/PlexKodiConnect/pull/2261), [#2262](https://github.com/croneter/PlexKodiConnect/pull/2262) and
++  [#2263](https://github.com/croneter/PlexKodiConnect/pull/2263) of the original, by bloqaudio, scm2ejm and me
++- Fewer questions on a new installation
++
++All of it is in the commits on the branch `main`, one for each change. `python3-beta` is the original, unchanged.
++
++**Where to get it**
++
++It comes with [PlexUX](https://github.com/nick2000713/PlexUX), my Plex interface for Kodi, and that is how I use and test it. The
++zip file is in the [releases there](https://github.com/nick2000713/PlexUX/releases). With other skins it should work like the
++original, but I have not tested that. The package also has a small Rust program for the sync
++([source](https://github.com/nick2000713/PlexUX/tree/main/native/list)); without it Python does the same.
++
++**Problems and pull requests**
++
++Please report problems with this version [here](https://github.com/nick2000713/PlexKodiConnect/issues), not to croneter. Pull
++requests are welcome. The original can take back whatever it likes.
++
++Below is the readme of the original. Its links lead there.
++
++---
++
+ [![Installation-Instructions](https://img.shields.io/badge/wiki-installation-brightgreen.svg?maxAge=60&style=flat)](https://github.com/croneter/PlexKodiConnect/wiki/Installation)
+ [![FAQ](https://img.shields.io/badge/wiki-FAQ-brightgreen.svg?maxAge=60&style=flat)](https://github.com/croneter/PlexKodiConnect/wiki/faq)
+ [![Forum](https://img.shields.io/badge/forum-plex-orange.svg?maxAge=60&style=flat)](https://forums.plex.tv/discussion/210023/plexkodiconnect-let-kodi-talk-to-your-plex)
+diff --git a/addon.xml b/addon.xml
+index 1236617c..f4cb40d8 100644
+--- a/addon.xml
++++ b/addon.xml
+@@ -52,9 +52,9 @@
+     <platform>all</platform>
+     <license>GNU GENERAL PUBLIC LICENSE. Version 2, June 1991</license>
+     <forum>https://forums.plex.tv</forum>
+-    <website>https://github.com/croneter/PlexKodiConnect</website>
++    <website>https://github.com/nick2000713/PlexKodiConnect</website>
+     <email></email>
+-    <source>https://github.com/croneter/PlexKodiConnect</source>
++    <source>https://github.com/nick2000713/PlexKodiConnect</source>
+     <summary lang="nl_NL">Directe integratie van Plex in Kodi</summary>
+     <description lang="nl_NL">Verbind Kodi met je Plex Media Server. Deze plugin gaat ervan uit dat je al je video's met Plex (en niet met Kodi) beheerd. Je kunt gegevens reeds opgeslagen in de databases voor video en muziek van Kodi (deze plugin wijzigt deze gegevens direct) verliezen. Gebruik op eigen risico!</description>
+     <disclaimer lang="nl_NL">Gebruik op eigen risico</disclaimer>
+diff --git a/resources/lib/initialsetup.py b/resources/lib/initialsetup.py
+index def4ca04..02e2a256 100644
+--- a/resources/lib/initialsetup.py
++++ b/resources/lib/initialsetup.py
+@@ -123,7 +123,7 @@ class InitialSetup(object):
+             # "SSL certificate failed to validate. Please check {0}
+             # for solutions."
+             utils.messageDialog(utils.lang(29999),
+-                                utils.lang(30503).format('github.com/croneter/PlexKodiConnect/issues'))
++                                utils.lang(30503).format('github.com/nick2000713/PlexKodiConnect/issues'))
+             return
+         except Exception:
+             error = True
