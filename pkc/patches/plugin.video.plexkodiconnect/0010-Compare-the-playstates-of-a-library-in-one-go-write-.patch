@@ -11,9 +11,9 @@ resources/bin/<machine>/plexux-list (Rust), without it from PKC itself.
 update_userrating() passed the column as a parameter and never found a row.
 ---
  resources/lib/kodi_db/video.py           |   5 +-
- resources/lib/library_sync/full_sync.py  |  75 ++++++++-
- resources/lib/library_sync/playstates.py | 189 +++++++++++++++++++++++
- 3 files changed, 260 insertions(+), 9 deletions(-)
+ resources/lib/library_sync/full_sync.py  |  74 +++++++-
+ resources/lib/library_sync/playstates.py | 206 +++++++++++++++++++++++
+ 3 files changed, 276 insertions(+), 9 deletions(-)
  create mode 100644 resources/lib/library_sync/playstates.py
 
 diff --git a/resources/lib/kodi_db/video.py b/resources/lib/kodi_db/video.py
@@ -33,7 +33,7 @@ index a5f5476a..cf74f65f 100644
      @property
      def has_video_version_table(self):
 diff --git a/resources/lib/library_sync/full_sync.py b/resources/lib/library_sync/full_sync.py
-index 29e406f9..08436472 100644
+index 29e406f9..9716419d 100644
 --- a/resources/lib/library_sync/full_sync.py
 +++ b/resources/lib/library_sync/full_sync.py
 @@ -8,7 +8,7 @@ import xbmcgui
@@ -45,7 +45,7 @@ index 29e406f9..08436472 100644
  from .. import utils, timing, backgroundthread as bg, variables as v, app
  from .. import plex_functions as PF, itemtypes, path_ops
  
-@@ -136,6 +136,63 @@ class FullSync(common.LibrarySyncMixin, bg.KillableThread):
+@@ -136,6 +136,62 @@ class FullSync(common.LibrarySyncMixin, bg.KillableThread):
              LOG.error('Could not entirely process section %s', section)
              self.successful = False
  
@@ -84,9 +84,8 @@ index 29e406f9..08436472 100644
 +            changed, unknown, gone = playstates.compare(
 +                rows, section.plex_type, section.section_id, plexcursor,
 +                context.kodicursor)
-+            for row in changed:
-+                context.update_userdata(playstates.as_xml(row, section.plex_type),
-+                                        section.plex_type)
++            for xml in playstates.latest(changed, section.plex_type):
++                context.update_userdata(xml, section.plex_type)
 +            for row in unknown:
 +                if self.should_cancel():
 +                    return
@@ -109,7 +108,7 @@ index 29e406f9..08436472 100644
      def threaded_get_generators(self, kinds, section_queue, items):
          """
          Getting iterators is costly, so let's do it in a dedicated thread
-@@ -259,12 +316,16 @@ class FullSync(common.LibrarySyncMixin, bg.KillableThread):
+@@ -259,12 +315,16 @@ class FullSync(common.LibrarySyncMixin, bg.KillableThread):
              # Close the progress indicator dialog
              self.dialog.close()
              self.dialog = None
@@ -134,10 +133,10 @@ index 29e406f9..08436472 100644
  
 diff --git a/resources/lib/library_sync/playstates.py b/resources/lib/library_sync/playstates.py
 new file mode 100644
-index 00000000..4a3ebc87
+index 00000000..88303a55
 --- /dev/null
 +++ b/resources/lib/library_sync/playstates.py
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,206 @@
 +#!/usr/bin/env python
 +# -*- coding: utf-8 -*-
 +"""
@@ -174,6 +173,7 @@ index 00000000..4a3ebc87
 +                     'audienceRating,audienceRatingImage,skipCount,leafCount,'
 +                     'viewedLeafCount,childCount,primaryExtraKey'
 +}
++MAX_ASK_AGAIN = 200
 +# plex_type: (columns of the Plex DB with the Kodi file ids, Kodi table, its id)
 +TABLES = {
 +    v.PLEX_TYPE_MOVIE: ('kodi_fileid, NULL', 'movie', 'idMovie'),
@@ -312,6 +312,22 @@ index 00000000..4a3ebc87
 +        else 'Directory', {k: x for k, x in zip(FIELDS, row) if x})
 +    xml.set('type', plex_type)
 +    return xml
++
++
++def latest(rows, plex_type):
++    """
++    The rows were loaded without locking the DBs. Somebody might have watched
++    one of them meanwhile, so ask again for what differs, now with the DBs
++    locked. Only if there are very many (e.g. the first sync) take them as is
++    """
++    if len(rows) > MAX_ASK_AGAIN:
++        return [as_xml(row, plex_type) for row in rows]
++    elif not rows:
++        return []
++    xml = PF.GetPlexMetadata(','.join(row[0] for row in rows))
++    if xml is None or xml == 401:
++        raise RuntimeError('No metadata for %s items' % len(rows))
++    return list(xml)
 +
 +
 +def mark_synced(plexcursor, plex_type, section_id, gone, current_time):

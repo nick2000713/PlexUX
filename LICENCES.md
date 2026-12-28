@@ -11,6 +11,6 @@ PlexUX is a set of separate Kodi add-ons, each under its own licence.
 | resource.font.inter.unicode | OFL-1.1 | dependency |
 | resource.images.arctic.splash, resource.images.studios.coloured, resource.images.weathericons.white | not stated in their addon.xml | dependencies only, not copied into the package |
 
-The full texts are in `LICENSES/`.
+The full texts are in `LICENSES/`, those of the Rust libraries in `script.plexux.helper/resources/bin/LICENSES.txt`.
 
 Not affiliated with Plex Inc. or the Kodi Foundation. Plex and Kodi are trademarks of their owners.

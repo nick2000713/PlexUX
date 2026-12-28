@@ -91,6 +91,33 @@ class CompareTests(unittest.TestCase):
         self.assertEqual((xml.tag, xml.attrib), ('Video', {'ratingKey': '3', 'viewOffset': '60500', 'userRating': '8.0', 'duration': '1400999', 'type': 'episode'}))
 
 
+class LatestTests(unittest.TestCase):
+    """The list is loaded while others may write: what was watched in these seconds must not be set back."""
+    ROW = ['7', '', '60000', '', '', '1400000']
+
+    def test_few_changes_are_asked_for_again(self):
+        asked = []
+        answer = ET.fromstring('<MediaContainer><Video ratingKey="7" type="episode" viewCount="1" lastViewedAt="5"/></MediaContainer>')
+        P.PF.GetPlexMetadata = lambda key: asked.append(key) or answer
+        self.assertEqual([x.get('viewCount') for x in P.latest([self.ROW, ['8'] + self.ROW[1:]], 'episode')], ['1'])
+        self.assertEqual(asked, ['7,8'])
+
+    def test_nothing_changed_asks_nothing(self):
+        P.PF.GetPlexMetadata = lambda key: self.fail('asked')
+        self.assertEqual(P.latest([], 'episode'), [])
+
+    def test_no_answer_is_an_error(self):
+        for answer in (None, 401):
+            P.PF.GetPlexMetadata = lambda key: answer
+            with self.assertRaises(RuntimeError):
+                P.latest([self.ROW], 'episode')
+
+    def test_very_many_changes_use_the_list(self):
+        P.PF.GetPlexMetadata = lambda key: self.fail('asked')
+        xml = P.latest([[str(i)] + self.ROW[1:] for i in range(500)], 'episode')
+        self.assertEqual((len(xml), xml[3].get('ratingKey'), xml[3].get('viewOffset')), (500, '3', '60000'))
+
+
 class DownloadTests(unittest.TestCase):
     class Iterator(list):
         total = 2

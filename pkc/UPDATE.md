@@ -5,6 +5,8 @@ Licence: GPL-2.0, like the original. The names in the patches are those of the p
 
 Build: `python3 native/build.py`, `python3 pkc/build.py`, `python3 pkc/tests/test_playstates.py`
 
+`python3 pkc/watch.py` shows what is new at the original: commits, releases, pull requests nobody here has looked at.
+
 Taking over a new version:
 1. Read the changes of the original since the commit in `upstream.json`; drop every patch it has taken over.
 2. Set commit and version, build. A patch that does not fit stops the build: apply it by hand in a clone, export it again with `git format-patch`.

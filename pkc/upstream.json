@@ -3,7 +3,16 @@
         "source": "https://github.com/croneter/PlexKodiConnect.git",
         "folder": "pkc-git",
         "commit": "aab8dbf3945e194b6bb4122f188f4ac2cfe8aaec",
-        "version": "3.12.6"
+        "version": "3.12.6",
+        "looked_at": {
+            "2260": "needs a change in Kodi that is not merged (xbmc/xbmc 31697)",
+            "2236": "same bug as 2246, which we have",
+            "2123": "more than 20 titles in PKC's own watchlist menu, PlexUX does not use it",
+            "1769": "a typo in a text",
+            "1745": "direct paths together with Kodi's master lock, conflicts with 3.12.6",
+            "1352": "says itself that it does not work yet",
+            "792": "playback without starting Python twice, from 2019: 37 files, does not fit 3.12.6; the idea is worth a look"
+        }
     },
     "plugin.video.plexkodiconnect.movies": {
         "source": "https://github.com/croneter/plugin.video.plexkodiconnect.movies.git",

@@ -9,7 +9,7 @@ Boxes with 4 GB ran out of memory.
  1 file changed, 3 insertions(+), 3 deletions(-)
 
 diff --git a/resources/lib/library_sync/full_sync.py b/resources/lib/library_sync/full_sync.py
-index 08436472..77307a08 100644
+index 9716419d..9ffd96ca 100644
 --- a/resources/lib/library_sync/full_sync.py
 +++ b/resources/lib/library_sync/full_sync.py
 @@ -18,12 +18,12 @@ if common.PLAYLIST_SYNC_ENABLED:
