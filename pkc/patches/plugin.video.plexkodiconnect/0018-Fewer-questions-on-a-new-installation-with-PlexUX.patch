@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Mon, 28 Dec 2026 16:57:35 +0100
+Subject: [PATCH] Fewer questions on a new installation with PlexUX
+
+Five questions about paths, music, fanart and versions came after the choice
+of the server. What is left: sign in, server, libraries.
+---
+ resources/lib/initialsetup.py | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/resources/lib/initialsetup.py b/resources/lib/initialsetup.py
+index 3cbef443..21b6b579 100644
+--- a/resources/lib/initialsetup.py
++++ b/resources/lib/initialsetup.py
+@@ -2,7 +2,7 @@
+ # -*- coding: utf-8 -*-
+ from logging import getLogger
+ 
+-from xbmc import executebuiltin
++from xbmc import executebuiltin, getSkinDir
+ 
+ from . import utils
+ import xml.etree.ElementTree as etree
+@@ -645,6 +645,16 @@ class InitialSetup(object):
+             app.SYNC.load()
+             return
+ 
++        if getSkinDir() == 'skin.plexux':
++            # Somebody new to this cannot know the answers. The defaults fit,
++            # PlexUX has no pages for music, and all of it is in the settings
++            LOG.info('PlexUX: install questions keep their defaults')
++            utils.settings('enableMusic', value='false')
++            utils.settings('InstallQuestionsAnswered', value='true')
++            utils.wipe_database(reboot=False)
++            utils.reboot_kodi()
++            return
++
+         LOG.info('Showing install questions')
+         # Additional settings where the user needs to choose
+         # Direct paths (\\NAS\mymovie.mkv) or addon (http)?

@@ -1,9 +1,12 @@
 """Minimal Plex Media Server access using PlexKodiConnect's stored server + token."""
+import http.client
 import json
 import re
+import socket
 import threading
 import time
 from collections import OrderedDict
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -14,6 +17,7 @@ _conf = {}
 _metadata_cache = OrderedDict()
 _metadata_pending = {}
 _metadata_lock = threading.Lock()
+_idle = []                  # open connections to the server, see _answer()
 METADATA_TTL = 60
 METADATA_LIMIT = 128
 
@@ -37,6 +41,8 @@ def pkc_setting(name):
 def _config():
     if not _conf:
         get = _pkc_settings()
+        if not get('ipaddress'):                # a new installation, nobody has signed in yet: look again next time
+            raise urllib.error.URLError('no Plex server yet')
         scheme = 'https' if get('https') == 'true' else 'http'
         _conf.update(base=f"{scheme}://{get('ipaddress')}:{get('port') or 32400}", token=get('accessToken'),
                      account_token=get('plexToken'), username=get('username'))
@@ -57,16 +63,61 @@ def plex_id(kodi_file):
     return m.group(1) if m else None
 
 
+def _connect(base, timeout):
+    scheme, host, port = re.match(r'(https?)://(.*):(\d+)$', base).groups()
+    if scheme == 'http':
+        return http.client.HTTPConnection(host, int(port), timeout=timeout)
+    import ssl
+    connection = http.client.HTTPSConnection(host, int(port), timeout=timeout, context=ssl.create_default_context())
+    address = re.match(r'(\d+)-(\d+)-(\d+)-(\d+)\.\w+\.plex\.direct$', host)
+    if address:
+        # The name says the address. Asking for it took up to five seconds, and some routers don't answer at all for an
+        # address at home. The certificate is still checked against the name
+        connection._create_connection = lambda where, *args, **kwargs: socket.create_connection(
+            ('.'.join(address.groups()), where[1]), *args, **kwargs)
+    return connection
+
+
+def _answer(base, method, path, headers, timeout):
+    """The server's answer, over a connection that stays open: a new encrypted one costs 27 ms on the box, an open one 1 ms."""
+    while True:
+        try:
+            known, connection = _idle.pop()
+        except IndexError:
+            known, connection = base, None
+        if known != base:                       # another server since then
+            connection.close()
+            continue
+        used = connection is not None
+        try:
+            connection = connection or _connect(base, timeout)
+            if used:
+                connection.sock.settimeout(timeout)
+            connection.request(method, path, headers=headers)
+            answer = connection.getresponse()
+            body = answer.read()
+        except (http.client.HTTPException, OSError) as exc:
+            if connection:
+                connection.close()
+            if used and isinstance(exc, (ConnectionError, http.client.BadStatusLine)):
+                continue                        # the server closed it while nobody needed it
+            raise exc if isinstance(exc, OSError) else urllib.error.URLError(exc) from exc
+        if answer.will_close:
+            connection.close()
+        else:
+            _idle.append((base, connection))
+        if answer.status >= 300:
+            raise urllib.error.HTTPError(path.split('?')[0], answer.status, answer.reason, answer.headers, None)
+        return body
+
+
 def request(path, method='GET', timeout=8, **params):
     conf = _config()
-    url = conf['base'] + path + ('?' + urllib.parse.urlencode(params) if params else '')
-    req = urllib.request.Request(url, method=method, headers={
+    body = _answer(conf['base'], method, path + ('?' + urllib.parse.urlencode(params) if params else ''), {
         'X-Plex-Token': conf['token'], 'Accept': 'application/json',
         # filter/sort names etc. in Kodi's GUI language
         'X-Plex-Language': xbmc.getLanguage(xbmc.ISO_639_1) or 'en',
-        'X-Plex-Client-Identifier': 'script.plexux.helper', 'X-Plex-Product': 'PlexUX Helper'})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = resp.read()
+        'X-Plex-Client-Identifier': 'script.plexux.helper', 'X-Plex-Product': 'PlexUX Helper'}, timeout)
     return json.loads(body) if body else {}
 
 

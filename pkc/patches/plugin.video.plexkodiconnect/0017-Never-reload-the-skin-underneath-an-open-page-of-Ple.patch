@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Mon, 28 Dec 2026 16:55:37 +0100
+Subject: [PATCH] Never reload the skin underneath an open page of PlexUX
+
+The reload after the very first sync did: that sync takes minutes and somebody
+who looked around meanwhile lost Kodi.
+---
+ resources/lib/kodimonitor.py   |  7 +------
+ resources/lib/service_entry.py |  2 +-
+ resources/lib/sync.py          |  2 +-
+ resources/lib/utils.py         | 12 ++++++++++++
+ 4 files changed, 15 insertions(+), 8 deletions(-)
+
+diff --git a/resources/lib/kodimonitor.py b/resources/lib/kodimonitor.py
+index ec0dda46..22710637 100644
+--- a/resources/lib/kodimonitor.py
++++ b/resources/lib/kodimonitor.py
+@@ -476,12 +476,7 @@ def _record_playstate(status, ended):
+                               totaltime,
+                               playcount,
+                               last_played)
+-    if reload_skin and xbmc.getInfoLabel('Window(Home).Property(plexux_pages)'):
+-        xbmc.executebuiltin('SetProperty(plexux_reload_skin,1,home)')
+-        xbmc.executebuiltin('Container.Refresh')
+-    elif reload_skin:
+-        xbmc.executebuiltin('ReloadSkin()')
+-    else:
++    if not reload_skin or not utils.reload_skin():
+         xbmc.executebuiltin('Container.Refresh')
+     task = backgroundthread.FunctionAsTask(_clean_file_table, None)
+     backgroundthread.BGThreader.addTasksToFront([task])
+diff --git a/resources/lib/service_entry.py b/resources/lib/service_entry.py
+index 09093a45..ffb16950 100644
+--- a/resources/lib/service_entry.py
++++ b/resources/lib/service_entry.py
+@@ -390,7 +390,7 @@ class Service(object):
+                          sound=False)
+         finally:
+             app.APP.resume_threads()
+-            xbmc.executebuiltin('ReloadSkin()')
++            utils.reload_skin()
+ 
+     def _do_auth(self):
+         LOG.info('Authenticating user')
+diff --git a/resources/lib/sync.py b/resources/lib/sync.py
+index 2a1a087a..17c5f331 100644
+--- a/resources/lib/sync.py
++++ b/resources/lib/sync.py
+@@ -198,7 +198,7 @@ class Sync(backgroundthread.KillableThread):
+                     utils.settings('dbCreatedWithVersion', v.ADDON_VERSION)
+                     # Reload skin in order to ensure items showing up on Kodi
+                     # Homescreen
+-                    xbmc.executebuiltin('ReloadSkin()')
++                    utils.reload_skin()
+                     if library_sync.PLAYLIST_SYNC_ENABLED:
+                         playlist_monitor = playlists.kodi_playlist_monitor()
+                     self.start_additional_metadata(refresh=False)
+diff --git a/resources/lib/utils.py b/resources/lib/utils.py
+index 13030302..990c3b96 100644
+--- a/resources/lib/utils.py
++++ b/resources/lib/utils.py
+@@ -75,6 +75,18 @@ def getGlobalProperty(key):
+         'Window(10000).Property(plugin.video.plexkodiconnect.{0})'.format(key))
+ 
+ 
++def reload_skin():
++    """
++    Returns False if a page of PlexUX is open: a reload underneath it crashed
++    Kodi. PlexUX then reloads the skin itself once the page is closed
++    """
++    if xbmc.getInfoLabel('Window(Home).Property(plexux_pages)'):
++        xbmc.executebuiltin('SetProperty(plexux_reload_skin,1,home)')
++        return False
++    xbmc.executebuiltin('ReloadSkin()')
++    return True
++
++
+ def reboot_kodi(message=None):
+     """
+     Displays an OK prompt with 'Kodi will now restart to apply the changes'

@@ -8,6 +8,7 @@ import collections
 import json
 import os
 import re
+import sqlite3
 import time
 import urllib.parse
 
@@ -19,9 +20,12 @@ from resources.lib import strings as S
 from resources.lib.actions import log
 
 SKIN, OLD_SKIN = 'skin.plexux', 'skin.arctic.fuse.3'
+HUBS = 'skinvariables-shortcut-hubs.json'
 NODES = 'special://profile/addon_data/script.skinvariables/nodes/'
-HUB_WINDOWS = ('1101', '1102', '1103', '1104', '1109')     # freely usable hub windows of the skin
+# the skin's pages, the first ones without a meaning of their own there (1106 calendar, 1108 add-ons, 1107 live TV)
+HUB_WINDOWS = ('1101', '1102', '1103', '1104', '1109', '1106', '1108', '1107')
 ICONS = 'special://skin/extras/icons/'
+THEMES = ('movies', 'shows', 'anime', 'kids', 'docs')      # in the order of a new menu
 VERSION = 2                 # of the menu files, see ensure_menu()
 CONTINUE, LIBRARY_ROWS = 'plexux_reload_cw', 'plexux_reload_lib'
 CONTINUE_WATCHING, RECENT_MOVIES, RECENT_SHOWS, RELEASED, UNWATCHED_ROW = 32120, 32121, 32122, 32123, 32124
@@ -95,23 +99,40 @@ def convert_rows(rows):
 
 
 # ---------------------------------------------------------------- new installation
-def _read(path):
+def read(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
 
 
-def _write(path, data):
+def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + '.tmp', 'w', encoding='utf-8') as f:
         json.dump(data, f, indent=4, ensure_ascii=False)
     os.replace(path + '.tmp', path)
 
 
+def theme(name, kind):
+    """What a library is about, from its name: THEMES"""
+    name = name.lower()
+    return ('anime' if 'anime' in name else 'docs' if 'doku' in name or 'docu' in name
+            else 'kids' if 'kid' in name or 'kinder' in name else 'movies' if kind == 'movie' else 'shows')
+
+
+def in_order(sections):
+    """Movies and shows at the top of a new menu, home videos and the like at its end, otherwise as they are."""
+    from resources.lib import plex
+    try:
+        found = plex.request('/library/sections')['MediaContainer'].get('Directory') or []
+        own = {str(s['key']) for s in found if str(s.get('agent')).endswith('.none')}       # Plex knows nothing about them
+    except Exception as exc:         # the order is not worth a menu that is missing
+        log(f'order of the libraries: {exc!r}', xbmc.LOGWARNING)
+        own = set()
+    return sorted(sections, key=lambda s: (str(s[0]) in own, THEMES.index(theme(s[1], s[2]))))
+
+
 def hub_icon(name, kind, used):
     """PlexUX's own symbols: one glance tells movies, shows, anime and documentaries apart."""
-    name = name.lower()
-    first = ('anime' if 'anime' in name else 'docs' if 'doku' in name or 'docu' in name
-             else 'kids' if 'kid' in name or 'kinder' in name else 'movies' if kind == 'movie' else 'shows')
+    first = theme(name, kind)
     choice = next((i for i in (first, 'movies' if kind == 'movie' else 'shows', 'library') if i not in used), 'library')
     used.add(choice)
     return f'{ICONS}plexux-{choice}.png'
@@ -135,16 +156,38 @@ def home_rows(kinds):
     return home
 
 
+def hub(window, name, kind, used):
+    return {'label': name, 'icon': hub_icon(name, kind, used), 'path': 'noop', 'window': window,
+            'slot': window[2:], 'guid': f'guid-plexux-hub{window}'}
+
+
+def menu():
+    """The menu's entries, also the switched off ones."""
+    try:
+        return read(nodes() + HUBS)
+    except (OSError, ValueError):
+        return []
+
+
+def add_page(window, section, name, kind):
+    """One more page at the end of the menu, with the rows a new installation gives it."""
+    kept = [h for h in menu() if str(h.get('window')) != window]
+    used = {m[1] for h in kept if (m := re.search(r'plexux-(\w+)\.png$', h.get('icon') or ''))}
+    write(f'{nodes()}skinvariables-shortcut-{window}widgets.json', hub_rows(section, kind))
+    write(nodes() + HUBS, kept + [hub(window, name, kind, used)])
+
+
 def create(folder, sections):
     """Menu files for the synced Plex libraries."""
+    from resources.lib import pages
     hubs, used = [], set()
     for window, (section, name, kind) in zip(HUB_WINDOWS, sections):
-        hubs.append({'label': name, 'icon': hub_icon(name, kind, used), 'path': 'noop', 'window': window,
-                     'slot': window[2:], 'guid': f'guid-plexux-hub{window}'})
-        _write(f'{folder}skinvariables-shortcut-{window}widgets.json', hub_rows(section, kind))
-    _write(f'{folder}skinvariables-shortcut-hubs.json', hubs)
-    _write(f'{folder}skinvariables-shortcut-homewidgets.json', home_rows({kind for _, _, kind in sections}))
-    _write(f'{folder}skinvariables-shortcut-homesubmenu.json', [])
+        hubs.append(hub(window, name, kind, used))
+        write(f'{folder}skinvariables-shortcut-{window}widgets.json', hub_rows(section, kind))
+    write(folder + HUBS, hubs)
+    pages.forget()
+    write(f'{folder}skinvariables-shortcut-homewidgets.json', home_rows({kind for _, _, kind in sections}))
+    write(f'{folder}skinvariables-shortcut-homesubmenu.json', [])
 
 
 def own_icons(hubs, kinds):
@@ -161,19 +204,32 @@ def _kinds():
         return {name: kind for _, name, kind in store.sections(db)}
 
 
+def has_menu():
+    return os.path.exists(os.path.join(nodes(), 'plexux.json'))
+
+
+def sections():
+    """The libraries chosen for this device; none before PlexKodiConnect wrote them down."""
+    try:
+        with store.connect() as db:
+            return store.sections(db)
+    except sqlite3.Error:            # its database does not exist yet
+        return []
+
+
 def ensure_menu():
     """Create or take over the menu files once. True when something was written."""
     folder, old = nodes(), nodes(OLD_SKIN)
     marker = os.path.join(folder, 'plexux.json')
-    state = _read(marker) if os.path.exists(marker) else None
+    state = read(marker) if os.path.exists(marker) else None
     if state:
         if state.get('version', 0) >= VERSION:
             return False
         path = os.path.join(folder, 'skinvariables-shortcut-hubs.json')
-        hubs = _read(path)
+        hubs = read(path)
         own_icons(hubs, _kinds())
-        _write(path, hubs)
-        _write(marker, {**state, 'version': VERSION})
+        write(path, hubs)
+        write(marker, {**state, 'version': VERSION})
         return True
     if os.path.isdir(old) and any('widgets' in n for n in os.listdir(old)):
         os.makedirs(folder, exist_ok=True)
@@ -181,34 +237,32 @@ def ensure_menu():
         for name in sorted(os.listdir(old)):
             if not re.fullmatch(r'skinvariables-shortcut-\w+\.json', name) or 'searchwidgets' in name:
                 continue
-            data = _read(os.path.join(old, name))
+            data = read(os.path.join(old, name))
             if name.endswith('widgets.json') and isinstance(data, list):
                 converted += convert_rows(data)
             if name == 'skinvariables-shortcut-hubs.json':
                 own_icons(data, _kinds())
-            _write(os.path.join(folder, name), data)
+            write(os.path.join(folder, name), data)
         log(f'menu taken over from {OLD_SKIN}: {converted} rows converted')
         origin = OLD_SKIN
     else:
-        with store.connect() as db:
-            sections = store.sections(db)
-        if not sections:
-            return False            # PlexKodiConnect has not synced yet: next time
-        create(folder, sections)
-        log(f'menu created for {len(sections)} Plex libraries')
+        found = sections()
+        if not found:
+            return False            # PlexKodiConnect has not asked the server yet: install.py looks again
+        create(folder, in_order(found))
+        log(f'menu created for {len(found)} Plex libraries')
         origin = 'plex'
-    _write(marker, {'from': origin, 'version': VERSION})
+    write(marker, {'from': origin, 'version': VERSION})
     return True
 
 
 def recreate():
     """Menu and rows from scratch, from the libraries as they are now."""
-    with store.connect() as db:
-        sections = store.sections(db)
-    if not sections:
+    found = sections()
+    if not found:
         return False
-    create(nodes(), sections)
-    _write(os.path.join(nodes(), 'plexux.json'), {'from': 'plex', 'version': VERSION})
+    create(nodes(), in_order(found))
+    write(os.path.join(nodes(), 'plexux.json'), {'from': 'plex', 'version': VERSION})
     return True
 
 

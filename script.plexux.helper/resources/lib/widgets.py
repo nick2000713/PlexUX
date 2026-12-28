@@ -27,6 +27,8 @@ from resources.lib import strings as S
 LIMIT = 30
 PLUGIN = 'plugin://script.plexux.helper/'
 CACHE = 'special://profile/addon_data/script.plexux.helper/widgets/'
+WAITING, WAITING_TEXT = 32280, 32281
+WAITING_ART = 'special://home/addons/script.plexux.helper/resources/media/waiting.png'
 GROUP_DAYS = 6          # new episodes of a show within this time are one entry (a weekly show still gets one at a time)
 
 
@@ -246,7 +248,10 @@ def season_texts():
 def fetch_season_texts():
     """Ask Plex for the seasons that are new as a whole. True when there is a text no row shows yet."""
     from resources.lib import plex
-    known, wanted = season_texts(), []
+    from resources.lib import texts
+    known, wanted, language = season_texts(), [], texts.language()
+    if known.pop('language', '') != language:
+        known = {}
     for query in menu_queries():
         if dict(urllib.parse.parse_qsl(query)).get('info') in ('recent', 'released'):
             wanted += [dict(e[4]).get('plexux_season') for e in rowfile.read(query) or ()]
@@ -255,12 +260,15 @@ def fetch_season_texts():
     if not missing:
         return False
     found = plex.request('/library/metadata/' + ','.join(missing))['MediaContainer'].get('Metadata') or []
-    texts = {str(m['ratingKey']): (m.get('summary') or '').strip() for m in found}
-    known = {key: known[key] if key in known else texts.get(key, '') for key in wanted}
+    other = texts.summaries([m.get('guid') for m in found])
+    new = {str(m['ratingKey']): (other.get(m.get('guid')) or m.get('summary') or '').strip() for m in found}
+    known = {key: known[key] if key in known else new.get(key, '') for key in wanted}
+    if language:
+        known['language'] = language
     with open(_texts_path() + '.tmp', 'w', encoding='utf-8') as f:
         json.dump(known, f)
     os.replace(_texts_path() + '.tmp', _texts_path())
-    return any(texts.values())
+    return any(new.values())
 
 
 # ---------------------------------------------------------------- the info line (same as on the detail pages)
@@ -354,14 +362,22 @@ def list_item(item):
     return rowfile.list_item(entry(item))
 
 
+def waiting(params):
+    """A page whose library PlexKodiConnect has not read yet was black, without a word. Its first row says it."""
+    if params.get('info') != 'recent' or not params.get('section'):
+        return []
+    title = S.get(WAITING)
+    return [('', False, title, {'poster': WAITING_ART, 'thumb': WAITING_ART}, {'plexux_hint': '1'}, [('setTitle', title), ('setPlot', S.get(WAITING_TEXT))], None)]
+
+
 # ---------------------------------------------------------------- ready-made rows (see rowfile.py)
-def write_row(query):
+def write_row(query, quick=False):
     """Build a row and write it down. (entries, True when it differs from the one before)"""
     params = dict(urllib.parse.parse_qsl(query))
     items, path = load(params), rowfile.path(query)
-    if os.path.exists(path):      # the old row stays on the screen until the new one is complete
+    if os.path.exists(path) and not quick:      # the old row stays on the screen until the new one is complete
         artwork.make([picture for item in items for picture in pictures(item)])
-    entries = [entry(item) for item in items]
+    entries = [entry(item) for item in items] or waiting(params)
     data = marshal.dumps([rowfile.FORMAT, query, entries])
     try:
         with open(path, 'rb') as f:
@@ -398,14 +414,14 @@ def row_entries():
     return [e for query in queries for e in rowfile.read(query) or ()]
 
 
-def write_rows(wanted):
+def write_rows(wanted, quick=False):
     """Refresh the rows `wanted(info)` is true for. (at least one changed, at least one is there for the first time:
     such a row is written at once, its pictures come with the next call)"""
     changed = new = False
     for query in menu_queries():
         if wanted(dict(urllib.parse.parse_qsl(query)).get('info')):
             new = new or not os.path.exists(rowfile.path(query))
-            changed = write_row(query)[1] or changed
+            changed = write_row(query, quick)[1] or changed
     return changed, new
 
 

@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Mon, 28 Dec 2026 17:42:25 +0100
+Subject: [PATCH] Logos of movies and shows come from the PMS
+
+It delivers them with the metadata. So far they only came from fanart.tv, one
+request per title after the sync, and only if somebody had switched that on.
+---
+ resources/lib/plex_api/artwork.py | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/resources/lib/plex_api/artwork.py b/resources/lib/plex_api/artwork.py
+index a5f92842..6cfb5484 100644
+--- a/resources/lib/plex_api/artwork.py
++++ b/resources/lib/plex_api/artwork.py
+@@ -53,6 +53,23 @@ class Artwork(object):
+         artwork = self.attach_plex_token_to_url(artwork)
+         return artwork
+ 
++    def logo(self):
++        """
++        The title as a picture, from the PMS itself. As PNG: a JPEG would have
++        no transparency
++        """
++        for image in self.xml.iterfind('Image'):
++            if image.get('type') == 'clearLogo' and image.get('url'):
++                break
++        else:
++            return
++        url = image.get('url')
++        if url.startswith('http'):
++            return url
++        return self.attach_plex_token_to_url(
++            f'{app.CONN.server}/photo/:/transcode?width=800&height=800&'
++            f'minSize=0&upscale=0&format=png&url={utils.quote(url)}')
++
+     def artwork_episode(self, full_artwork):
+         """
+         Episodes are special, they only get the thumb, because all the other
+@@ -111,6 +128,10 @@ class Artwork(object):
+             art = self.one_artwork(plex_artwork)
+             if art:
+                 artworks[kodi_artwork] = art
++        if self.plex_type in (v.PLEX_TYPE_MOVIE, v.PLEX_TYPE_SHOW):
++            art = self.logo()
++            if art:
++                artworks['clearlogo'] = art
+         if self.plex_type in (v.PLEX_TYPE_SONG, v.PLEX_TYPE_ALBUM):
+             # Get parent item artwork if the main item is missing artwork
+             if 'fanart' not in artworks:

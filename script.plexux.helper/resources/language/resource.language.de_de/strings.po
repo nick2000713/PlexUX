@@ -483,6 +483,22 @@ msgctxt "#32233"
 msgid "Your own changes to menu and rows are replaced. Continue?"
 msgstr "Deine eigenen Änderungen an Menü und Zeilen werden ersetzt. Fortfahren?"
 
+msgctxt "#32234"
+msgid "Titles and descriptions, only on this device"
+msgstr "Titel und Beschreibungen, nur auf diesem Gerät"
+
+msgctxt "#32235"
+msgid "As on the Plex server"
+msgstr "Wie auf dem Plex-Server"
+
+msgctxt "#32236"
+msgid "English"
+msgstr "Englisch"
+
+msgctxt "#32237"
+msgid "Like Kodi"
+msgstr "Wie Kodi"
+
 msgctxt "#32240"
 msgid "Device"
 msgstr "Gerät"
@@ -542,3 +558,51 @@ msgstr "Welche Version?"
 msgctxt "#32266"
 msgid "No subtitles"
 msgstr "Keine Untertitel"
+
+msgctxt "#32270"
+msgid "Set up PlexUX now? Kodi gets the PlexUX interface and PlexKodiConnect (about 200 MB). Then you sign in to Plex and choose your libraries."
+msgstr "PlexUX jetzt einrichten? Kodi bekommt die Oberfläche von PlexUX und PlexKodiConnect (etwa 200 MB). Danach meldest du dich bei Plex an und wählst deine Mediatheken."
+
+msgctxt "#32271"
+msgid "Kodi could not install everything. Check the internet connection, then open PlexUX under Program add-ons to try again."
+msgstr "Kodi konnte nicht alles installieren. Prüfe die Internetverbindung und öffne dann PlexUX bei den Programm-Add-ons, um es nochmals zu versuchen."
+
+msgctxt "#32272"
+msgid "Careful: Kodi's own video library is emptied for that. Your files are not touched, but make a backup first if you use it."
+msgstr "Achtung: Kodis eigene Videodatenbank wird dafür geleert. Deine Dateien bleiben unberührt, aber mach zuerst ein Backup, falls du sie benutzt."
+
+msgctxt "#32273"
+msgid "By its rows: %s"
+msgstr "Nach den Zeilen: %s"
+
+msgctxt "#32274"
+msgid "No library: a mixed page without tabs, like Home"
+msgstr "Keine Mediathek: gemischte Seite ohne Tabs, wie Home"
+
+msgctxt "#32275"
+msgid "Add a page: %s"
+msgstr "Seite hinzufügen: %s"
+
+msgctxt "#32276"
+msgid "Which library belongs to %s?"
+msgstr "Welche Mediathek gehört zu %s?"
+
+msgctxt "#32277"
+msgid "none"
+msgstr "keine"
+
+msgctxt "#32278"
+msgid "Pages and their libraries…"
+msgstr "Seiten und ihre Mediatheken…"
+
+msgctxt "#32279"
+msgid "Kodi now reads your libraries from Plex. With many thousands of titles that takes up to an hour.[CR][CR]You don't have to wait: the pages come in a few seconds, and what is still missing appears bit by bit by itself."
+msgstr "Kodi liest deine Mediatheken jetzt von Plex ein. Bei vielen tausend Titeln dauert das bis zu einer Stunde.[CR][CR]Du musst nicht warten: Die Seiten kommen in ein paar Sekunden, und was noch fehlt, erscheint nach und nach von selbst."
+
+msgctxt "#32280"
+msgid "Still being read"
+msgstr "Wird noch eingelesen"
+
+msgctxt "#32281"
+msgid "PlexKodiConnect is reading this library from Plex. Its titles appear here by themselves."
+msgstr "PlexKodiConnect liest diese Mediathek gerade von Plex ein. Die Titel erscheinen hier von selbst."

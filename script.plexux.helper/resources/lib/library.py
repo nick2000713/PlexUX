@@ -25,10 +25,12 @@ import xbmcgui
 import xbmcvfs
 
 from resources.lib import artwork
+from resources.lib import pages
 from resources.lib import plex
 from resources.lib import sets
 from resources.lib import setup
 from resources.lib import store
+from resources.lib import texts
 from resources.lib import widgets
 from resources.lib.details import HUB_PROPERTIES, hub_properties   # Arctic Fuse's background properties
 from resources.lib import strings as S
@@ -85,8 +87,8 @@ def sections():
     return _sections
 
 
-def hub_sections():
-    """Arctic Fuse hub (1101, 1102, ...) -> Plex section key, taken from the Plex paths of its widgets."""
+def rows_sections():
+    """Arctic Fuse hub (1101, 1102, ...) -> Plex section key most of its rows come from."""
     result = {}
     for hub in range(1101, 1111):
         path = f'{setup.nodes()}skinvariables-shortcut-{hub}widgets.json'
@@ -100,6 +102,16 @@ def hub_sections():
             if sections().get(key, {}).get('type') in KODI_TYPES:
                 result[hub] = key
                 break
+    return result
+
+
+def hub_sections():
+    """Arctic Fuse hub -> Plex section key: what was chosen in the settings (pages.py), otherwise by the rows."""
+    result = rows_sections()
+    for hub, key in pages.chosen().items():
+        result.pop(int(hub), None)
+        if sections().get(key, {}).get('type') in KODI_TYPES:
+            result[int(hub)] = key
     return result
 
 
@@ -671,7 +683,7 @@ class Library(xbmcgui.WindowXMLDialog):
         self.setProperty('loading', '')
 
     def fill_categories(self, cats):
-        lis = []
+        lis, cats = [], texts.genres(cats)
         for c in cats:
             li = xbmcgui.ListItem(c['title'], offscreen=True)
             li.setArt({'fanart': c['art'], 'thumb': c['art']})
@@ -920,7 +932,8 @@ class Library(xbmcgui.WindowXMLDialog):
             return
         cur = self.view.get('filter')
         items = [{'label': '‹  ' + flt['title'], 'do': ('back',)}]
-        for d in mc.get('Directory', []):
+        values = mc.get('Directory', [])
+        for d in texts.genres(values) if flt['filter'] == 'genre' else values:
             active = bool(cur) and cur['filter'] == flt['filter'] and str(cur['value']) == str(d['key'])
             items.append({'label': d['title'], 'active': active,
                           'do': ('filter', {'filter': flt['filter'], 'value': d['key'], 'label': d['title']})})

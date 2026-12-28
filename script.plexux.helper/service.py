@@ -9,12 +9,13 @@ import xbmcgui
 from resources.lib import actions
 from resources.lib import addonpatch
 from resources.lib import boxsettings
+from resources.lib import install
 from resources.lib import options
-from resources.lib import persistence
 from resources.lib import player
 from resources.lib import refresh
 from resources.lib import seek
 from resources.lib import setup
+from resources.lib import texts
 
 
 # All add-ons in Kodi share one Python lock. A thread that comes back from a call into Kodi waits for it this long while
@@ -24,12 +25,14 @@ sys.setswitchinterval(0.0005)
 SEEK = seek.SeekController()   # Plex-like sum of the jumps (+10 s, +20 s ...), display only
 PLAYBACK = None             # player.Playback, created once the service runs
 ROWS = refresh.Refresher()   # home rows and search index follow the library
+INSTALLATION = install.Installation(ROWS.fill)   # what a new installation still needs; the key mapping
 HOME = xbmcgui.Window(10000)
 
 
 class Service(xbmc.Monitor):
     def onSettingsChanged(self):
         options.apply_to_skin()
+        texts.apply()
 
     def onNotification(self, sender, method, data):
         if method == 'Player.OnSeek':
@@ -119,8 +122,6 @@ if __name__ == '__main__':
     HOME.clearProperty(actions.PAGES)   # pages of a service that was stopped can't hold reloads back
     HOME.clearProperty('plexux_waiting')   # nor keep Kodi's busy spinner hidden
     try:
-        result = persistence.ensure_installed()
-        actions.log(f'persistent assets checked: {result}')
         fixes = addonpatch.ensure_patched()
         actions.log(f'fixes for other add-ons: {fixes}')
         if fixes['changed']:
@@ -132,12 +133,13 @@ if __name__ == '__main__':
             actions.log(f'box settings check failed: {exc!r}', xbmc.LOGERROR)
         actions.log(f'box settings checked: {settings}')
         reload_pending = settings['reload_skin']
-        if setup.ensure_menu() or not setup.generated_file():
+        if xbmc.getSkinDir() == setup.SKIN and (setup.ensure_menu() or not setup.generated_file()):
             setup.rebuild()          # reloads the skin itself when the files are ready
     except Exception as exc:
         # The UI must remain usable even if a read-only profile or a future Kodi
         # change prevents maintenance of one of the companion files.
         actions.log(f'persistent asset check failed: {exc!r}', xbmc.LOGERROR)
+    texts.apply()                       # Kodi's language may have changed
     from resources.lib import library
     from resources.lib import details
     threading.Thread(target=library.publish_tabs_when_ready, daemon=True).start()
@@ -163,6 +165,10 @@ if __name__ == '__main__':
             details.colors_prefetch_tick()
         except Exception as exc:
             actions.log(f'colour prefetch: {exc!r}', xbmc.LOGWARNING)
+        try:
+            INSTALLATION.tick()
+        except Exception as exc:          # e.g. PlexKodiConnect is just writing its database: again in 3 s
+            actions.log(f'installation: {exc!r}', xbmc.LOGWARNING)
         if time.monotonic() >= next_idle_check:
             next_idle_check = time.monotonic() + 30
             idle = xbmc.getGlobalIdleTime()

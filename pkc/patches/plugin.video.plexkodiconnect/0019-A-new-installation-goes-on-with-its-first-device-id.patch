@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Mon, 28 Dec 2026 17:20:23 +0100
+Subject: [PATCH] A new installation goes on with its first device id
+
+Kodi writes the settings of an add-on at once. The message in the way asked
+for a restart by hand before anybody could sign in.
+---
+ resources/lib/clientinfo.py | 17 ++++++++++-------
+ 1 file changed, 10 insertions(+), 7 deletions(-)
+
+diff --git a/resources/lib/clientinfo.py b/resources/lib/clientinfo.py
+index 6b65413d..10dbe82f 100644
+--- a/resources/lib/clientinfo.py
++++ b/resources/lib/clientinfo.py
+@@ -51,7 +51,11 @@ def getXArgsDeviceInfo(options=None, include_token=True):
+     return xargs
+ 
+ 
+-def generate_device_id():
++def generate_device_id(restart=False):
++    """
++    Kodi writes the settings of an add-on to disk at once: a new installation
++    can simply go on with its first id
++    """
+     LOG.info("Generating a new deviceid.")
+     from uuid import uuid4
+     client_id = str(uuid4())
+@@ -59,11 +63,10 @@ def generate_device_id():
+     v.PKC_MACHINE_IDENTIFIER = client_id
+     utils.window('plex_client_Id', value=client_id)
+     LOG.info("Unique device Id plex_client_Id generated: %s", client_id)
+-    # IF WE EXIT KODI NOW, THE SETTING WON'T STICK!
+-    # 'Kodi will now restart to apply the changes'
+-    # utils.messageDialog(utils.lang(29999), utils.lang(33033))
+-    # xbmc.executebuiltin('RestartApp')
+-    utils.messageDialog(utils.lang(29999), 'Please restart Kodi now!')
++    if restart:
++        # The websockets and the companion still use the old id
++        utils.messageDialog(utils.lang(29999), utils.lang(33033))
++        xbmc.executebuiltin('RestartApp')
+     return client_id
+ 
+ 
+@@ -76,7 +79,7 @@ def getDeviceId(reset=False):
+     If id does not exist, create one and save in Kodi settings file.
+     """
+     if reset:
+-        return generate_device_id()
++        return generate_device_id(restart=True)
+ 
+     client_id = v.PKC_MACHINE_IDENTIFIER
+     if client_id:

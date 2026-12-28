@@ -87,7 +87,59 @@
       <title>NotifyAll(plexux,menu)</title>
     </remote>
   </window1104>
-  <!-- Kodi exposes AF3's custom windows 1101-1104 as GUI ids 11101-11104
+  <window1106>
+    <keyboard>
+      <return mod="longpress">NotifyAll(plexux,menu)</return>
+      <enter mod="longpress">NotifyAll(plexux,menu)</enter>
+      <select mod="longpress">NotifyAll(plexux,menu)</select>
+      <c>NotifyAll(plexux,menu)</c>
+      <menu>NotifyAll(plexux,menu)</menu>
+    </keyboard>
+    <remote>
+      <menu>NotifyAll(plexux,menu)</menu>
+      <title>NotifyAll(plexux,menu)</title>
+    </remote>
+  </window1106>
+  <window1107>
+    <keyboard>
+      <return mod="longpress">NotifyAll(plexux,menu)</return>
+      <enter mod="longpress">NotifyAll(plexux,menu)</enter>
+      <select mod="longpress">NotifyAll(plexux,menu)</select>
+      <c>NotifyAll(plexux,menu)</c>
+      <menu>NotifyAll(plexux,menu)</menu>
+    </keyboard>
+    <remote>
+      <menu>NotifyAll(plexux,menu)</menu>
+      <title>NotifyAll(plexux,menu)</title>
+    </remote>
+  </window1107>
+  <window1108>
+    <keyboard>
+      <return mod="longpress">NotifyAll(plexux,menu)</return>
+      <enter mod="longpress">NotifyAll(plexux,menu)</enter>
+      <select mod="longpress">NotifyAll(plexux,menu)</select>
+      <c>NotifyAll(plexux,menu)</c>
+      <menu>NotifyAll(plexux,menu)</menu>
+    </keyboard>
+    <remote>
+      <menu>NotifyAll(plexux,menu)</menu>
+      <title>NotifyAll(plexux,menu)</title>
+    </remote>
+  </window1108>
+  <window1109>
+    <keyboard>
+      <return mod="longpress">NotifyAll(plexux,menu)</return>
+      <enter mod="longpress">NotifyAll(plexux,menu)</enter>
+      <select mod="longpress">NotifyAll(plexux,menu)</select>
+      <c>NotifyAll(plexux,menu)</c>
+      <menu>NotifyAll(plexux,menu)</menu>
+    </keyboard>
+    <remote>
+      <menu>NotifyAll(plexux,menu)</menu>
+      <title>NotifyAll(plexux,menu)</title>
+    </remote>
+  </window1109>
+  <!-- Kodi exposes AF3's custom windows 1101-1109 as GUI ids 11101-11109
        after a cold start. Keep both forms for compatibility. -->
   <window11101>
     <keyboard>
@@ -141,6 +193,58 @@
       <title>NotifyAll(plexux,menu)</title>
     </remote>
   </window11104>
+  <window11106>
+    <keyboard>
+      <return mod="longpress">NotifyAll(plexux,menu)</return>
+      <enter mod="longpress">NotifyAll(plexux,menu)</enter>
+      <select mod="longpress">NotifyAll(plexux,menu)</select>
+      <c>NotifyAll(plexux,menu)</c>
+      <menu>NotifyAll(plexux,menu)</menu>
+    </keyboard>
+    <remote>
+      <menu>NotifyAll(plexux,menu)</menu>
+      <title>NotifyAll(plexux,menu)</title>
+    </remote>
+  </window11106>
+  <window11107>
+    <keyboard>
+      <return mod="longpress">NotifyAll(plexux,menu)</return>
+      <enter mod="longpress">NotifyAll(plexux,menu)</enter>
+      <select mod="longpress">NotifyAll(plexux,menu)</select>
+      <c>NotifyAll(plexux,menu)</c>
+      <menu>NotifyAll(plexux,menu)</menu>
+    </keyboard>
+    <remote>
+      <menu>NotifyAll(plexux,menu)</menu>
+      <title>NotifyAll(plexux,menu)</title>
+    </remote>
+  </window11107>
+  <window11108>
+    <keyboard>
+      <return mod="longpress">NotifyAll(plexux,menu)</return>
+      <enter mod="longpress">NotifyAll(plexux,menu)</enter>
+      <select mod="longpress">NotifyAll(plexux,menu)</select>
+      <c>NotifyAll(plexux,menu)</c>
+      <menu>NotifyAll(plexux,menu)</menu>
+    </keyboard>
+    <remote>
+      <menu>NotifyAll(plexux,menu)</menu>
+      <title>NotifyAll(plexux,menu)</title>
+    </remote>
+  </window11108>
+  <window11109>
+    <keyboard>
+      <return mod="longpress">NotifyAll(plexux,menu)</return>
+      <enter mod="longpress">NotifyAll(plexux,menu)</enter>
+      <select mod="longpress">NotifyAll(plexux,menu)</select>
+      <c>NotifyAll(plexux,menu)</c>
+      <menu>NotifyAll(plexux,menu)</menu>
+    </keyboard>
+    <remote>
+      <menu>NotifyAll(plexux,menu)</menu>
+      <title>NotifyAll(plexux,menu)</title>
+    </remote>
+  </window11109>
   <!-- PlexUX's own pages: one menu, not Kodi's on top of it. Kodi numbers the windows of scripts 13000, 13001, ... in the
        order they open. Windows of other add-ons get their normal context menu back (actions.on_menu). -->
   <window3000>

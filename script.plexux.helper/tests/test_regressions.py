@@ -163,6 +163,114 @@ class TransitionTests(unittest.TestCase):
         self.assertNotEqual(card.result, 'play')
 
 
+class ConnectionTests(unittest.TestCase):
+    """Connections to the Plex server stay open: a new one with encryption costs 27 ms each time."""
+
+    def setUp(self):
+        import http.server
+        test = self
+        self.connections, self.asked, self.close = 0, [], False
+
+        class Server(http.server.BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+
+            def setup(self):
+                test.connections += 1
+                super().setup()
+
+            def do_GET(self):
+                test.asked.append(self.path)
+                body = b'{"a": 1}'
+                self.send_response(404 if 'gone' in self.path else 200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                if test.close:              # what a server does with a connection nobody uses for a while
+                    self.close_connection = True
+
+            def log_message(self, *a):
+                pass
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Server)
+        threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.forget)
+        self.forget()
+        self.use(self.server.server_port)
+
+    @staticmethod
+    def forget():
+        while plex._idle:
+            plex._idle.pop()[1].close()
+
+    @staticmethod
+    def use(port):
+        plex._conf.update(base=f'http://127.0.0.1:{port}', token='test')
+
+    def test_one_connection_for_all_questions(self):
+        for _ in range(5):
+            self.assertEqual(plex.request('/x', a='b c'), {'a': 1})
+        self.assertEqual((self.connections, self.asked[0]), (1, '/x?a=b+c'))
+
+    def test_one_the_server_has_closed_is_replaced(self):
+        self.close = True
+        for _ in range(3):
+            self.assertEqual(plex.request('/x'), {'a': 1})
+            time.sleep(0.05)
+        self.assertEqual(len(self.asked), 3)
+
+    def test_an_error_is_an_error_and_the_connection_is_still_good(self):
+        with self.assertRaises(OSError) as caught:
+            plex.request('/gone', secret='1')
+        self.assertEqual(caught.exception.code, 404)
+        self.assertNotIn('secret', caught.exception.filename)
+        plex.request('/x')
+        self.assertEqual(self.connections, 1)
+
+    def test_server_that_does_not_answer(self):
+        plex.request('/x')
+        self.forget()
+        self.use(1)
+        with self.assertRaises(OSError):
+            plex.request('/x', timeout=1)
+
+    def test_other_server_gets_its_own_connection(self):
+        plex.request('/x')
+        plex._idle[0] = ('http://elsewhere:1', plex._idle[0][1])
+        plex.request('/x')
+        self.assertEqual(self.connections, 2)
+
+    def test_address_at_home_is_read_from_the_name(self):
+        connection = plex._connect('https://10-0-0-5.abc123.plex.direct:32400', 3)
+        with patch.object(plex.socket, 'create_connection') as create:
+            connection._create_connection((connection.host, 32400), 3)
+        self.assertEqual(create.call_args[0][0], ('10.0.0.5', 32400))
+        self.assertEqual(connection.host, '10-0-0-5.abc123.plex.direct', 'the certificate is checked against it')
+
+    def test_before_the_sign_in_nothing_is_remembered(self):
+        plex._conf.clear()
+        with patch.object(plex, '_pkc_settings', lambda: lambda key: ''), self.assertRaises(OSError):
+            plex.request('/x')
+        self.assertEqual(plex._conf, {})
+
+
+class HintTests(unittest.TestCase):
+    """A page whose library has not been read yet."""
+
+    def test_first_row_says_it(self):
+        from resources.lib import widgets
+        self.assertEqual(len(widgets.waiting({'info': 'recent', 'section': '5'})), 1)
+        for params in ({'info': 'recent', 'type': 'show'}, {'info': 'continue', 'section': '5'}):
+            self.assertEqual(widgets.waiting(params), [])
+
+    def test_ok_on_it_does_nothing(self):
+        from resources.lib import actions
+        with patch.object(actions, 'jsonrpc', return_value={'ListItem.Property(plexux_hint)': '1'}), \
+                patch.object(actions, 'default_select') as select:
+            actions.on_select()
+        select.assert_not_called()
+
+
 class MetadataTests(unittest.TestCase):
     def setUp(self):
         # Reset the public module state between fixtures without adding test-only production methods.
@@ -174,13 +282,13 @@ class MetadataTests(unittest.TestCase):
         entered, release = threading.Event(), threading.Event()
         calls = []
 
-        def fetch(req, **kwargs):
-            calls.append(req.full_url)
+        def fetch(base, method, path, headers, timeout):
+            calls.append(path)
             entered.set()
             release.wait(1)
-            return io.BytesIO(json.dumps({'MediaContainer': {'Metadata': [{'ratingKey': '7', 'title': 'Show'}]}}).encode())
+            return json.dumps({'MediaContainer': {'Metadata': [{'ratingKey': '7', 'title': 'Show'}]}}).encode()
 
-        with patch.object(plex.urllib.request, 'urlopen', side_effect=fetch):
+        with patch.object(plex, '_answer', side_effect=fetch):
             with concurrent.futures.ThreadPoolExecutor(2) as pool:
                 first = pool.submit(plex.metadata, '7')
                 self.assertTrue(entered.wait(1))
@@ -192,7 +300,7 @@ class MetadataTests(unittest.TestCase):
 
     def test_successful_metadata_is_reused_without_network(self):
         payload = {'MediaContainer': {'Metadata': [{'ratingKey': '8', 'title': 'Movie'}]}}
-        with patch.object(plex.urllib.request, 'urlopen', side_effect=lambda *a, **k: io.BytesIO(json.dumps(payload).encode())) as fetch:
+        with patch.object(plex, '_answer', side_effect=lambda *a: json.dumps(payload).encode()) as fetch:
             self.assertEqual(plex.metadata('8')['title'], 'Movie')
             self.assertEqual(plex.metadata('8')['title'], 'Movie')
         self.assertEqual(fetch.call_count, 1)
@@ -747,6 +855,68 @@ class FirstTitlesTests(unittest.TestCase):
             self.assertEqual(self.start(key, found), (None, False))
 
 
+class OtherLanguageTests(unittest.TestCase):
+    """Titles in another language than the server's: the names of genres and the texts of seasons follow."""
+
+    def setUp(self):
+        from resources.lib import texts, widgets
+        self.texts, self.widgets, self.settings = texts, widgets, {'textLanguage': '', 'textLanguageDone': 'en'}
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        path = os.path.join(folder, 'plex_texts.db')
+        db = sqlite3.connect(path)
+        db.executescript("""CREATE TABLE genres(language, pms, name, votes); CREATE TABLE texts(guid, language, title, summary);
+            INSERT INTO genres VALUES ('en', 'Komödie', 'Action', 1), ('en', 'Komödie', 'Comedy', 90), ('fr', 'Komödie', 'Comédie', 99),
+                ('en', 'Abenteuer', 'Adventure', 5), ('en', 'Zeichentrick', 'Animation', 5);
+            INSERT INTO texts VALUES ('plex://season/a', 'en', 'Season 1', 'English'), ('plex://season/a', '', 'Staffel 1', 'Deutsch'),
+                ('plex://season/b', 'en', 'Season 2', '');""")
+        db.close()
+        for p in (patch.object(texts.store, '_database', return_value=path),
+                  patch.object(plex, 'pkc_setting', side_effect=lambda name: self.settings.get(name, '')),
+                  patch.object(widgets, '_texts_path', return_value=os.path.join(folder, 'season_texts'))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_genres(self):
+        server = [{'key': '1', 'title': 'Abenteuer'}, {'key': '2', 'title': 'Komödie'}, {'key': '3', 'title': 'Unbekannt'}, {'key': '4', 'title': 'Zeichentrick'}]
+        self.assertEqual([(g['key'], g['title']) for g in self.texts.genres(server)],
+                         [('1', 'Adventure'), ('4', 'Animation'), ('2', 'Comedy'), ('3', 'Unbekannt')])
+        self.settings['textLanguageDone'] = ''
+        self.assertIs(self.texts.genres(server), server)
+
+    def test_without_the_database(self):
+        with patch.object(self.texts.store, '_database', side_effect=FileNotFoundError):
+            self.assertEqual(self.texts.genres([{'title': 'Abenteuer'}]), [{'title': 'Abenteuer'}])
+            self.assertEqual(self.texts.summaries(['plex://season/a']), {})
+
+    def test_season_texts_follow_the_language(self):
+        answer = {'MediaContainer': {'Metadata': [{'ratingKey': '7', 'guid': 'plex://season/a', 'summary': 'Deutsch'},
+                                                  {'ratingKey': '8', 'guid': 'plex://season/b', 'summary': 'Nur Deutsch'}]}}
+        rows = [(0, 0, 0, 0, [('plexux_season', '7')]), (0, 0, 0, 0, [('plexux_season', '8')])]
+        with patch.object(self.widgets, 'menu_queries', return_value=['info=recent']), \
+                patch.object(self.widgets.rowfile, 'read', return_value=rows), patch.object(plex, 'request', return_value=answer) as asked:
+            self.assertTrue(self.widgets.fetch_season_texts())
+            self.assertEqual(self.widgets.season_texts(), {'7': 'English', '8': 'Nur Deutsch', 'language': 'en'})
+            self.assertFalse(self.widgets.fetch_season_texts())
+            self.settings['textLanguageDone'] = ''
+            self.assertTrue(self.widgets.fetch_season_texts())
+            self.assertEqual(self.widgets.season_texts(), {'7': 'Deutsch', '8': 'Nur Deutsch'})
+            self.assertEqual(asked.call_count, 2)
+
+    def test_the_choice_reaches_plexkodiconnect_once(self):
+        addon = MagicMock()
+        addon.getSetting.side_effect = self.settings.get
+        addon.setSetting.side_effect = self.settings.__setitem__
+        for version, number, expected in (('3.12.6', 1, ''), ('3.12.6+plexux.2', 0, ''), ('3.12.6+plexux.2', 1, 'en'), ('3.12.6+plexux.2', 1, 'en'),
+                                          ('3.12.6+plexux.2', 2, 'de'), ('3.12.6+plexux.2', 0, '')):
+            addon.getAddonInfo.return_value = version
+            with patch.object(self.texts.xbmcaddon, 'Addon', return_value=addon), patch.object(self.texts.options, 'number', return_value=number), \
+                    patch.object(self.texts.xbmc, 'getLanguage', return_value='de'):
+                self.texts.apply()
+            self.assertEqual(self.settings['textLanguage'], expected)
+        self.assertEqual(addon.setSetting.call_count, 3)
+
+
 class EmptyCastTests(unittest.TestCase):
     def test_the_page_knows_before_the_row_is_emptied(self):
         page, order = MagicMock(), []
@@ -1251,6 +1421,344 @@ class SettingsEntryTests(unittest.TestCase):
                 patch.object(default.xbmc, 'executebuiltin', side_effect=seen.append):
             default.COMMANDS['edit_menu']()
         self.assertEqual(seen, ['look', 'look', 'look', 'ActivateWindow(1115)'])
+
+
+class PageTests(unittest.TestCase):
+    """Which library a page belongs to: guessed from its rows until somebody chose; a mixed page needs no tabs."""
+
+    def setUp(self):
+        import tempfile
+        from resources.lib import library, setup
+        self.library, self.setup = library, setup
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name + '/'
+        found = {'1': {'key': '1', 'title': 'Movies', 'type': 'movie'}, '2': {'key': '2', 'title': 'Shows', 'type': 'show'},
+                 '8': {'key': '8', 'title': 'Knowledge', 'type': 'show'}, '9': {'key': '9', 'title': 'Music', 'type': 'artist'}}
+        for target, name, value in ((setup, 'nodes', lambda *a: self.folder), (library, 'sections', lambda: found),
+                                    (setup, 'sections', lambda: [('1', 'Movies', 'movie'), ('2', 'Shows', 'show'), ('8', 'Knowledge', 'show')])):
+            change = patch.object(target, name, value)
+            change.start()
+            self.addCleanup(change.stop)
+        setup.create(self.folder, [('1', 'Movies', 'movie'), ('2', 'Shows', 'show')])
+
+    def test_new_menu_starts_with_movies_and_shows_and_ends_with_home_videos(self):
+        from resources.lib import plex
+        libraries = [('3', 'Knowledge', 'movie'), ('5', 'Shows', 'show'), ('6', 'Documentaries', 'movie'),
+                     ('8', 'Movies', 'movie'), ('15', 'Anime', 'show')]
+        answer = {'MediaContainer': {'Directory': [{'key': '3', 'agent': 'com.plexapp.agents.none'},
+                                                   {'key': '8', 'agent': 'tv.plex.agents.movie'}]}}
+        with patch.object(plex, 'request', lambda *a, **k: answer):
+            self.assertEqual([s[0] for s in self.setup.in_order(libraries)], ['8', '5', '15', '6', '3'])
+        with patch.object(plex, 'request', side_effect=OSError):          # no answer: still a menu
+            self.assertEqual({s[0] for s in self.setup.in_order(libraries)}, {'3', '5', '6', '8', '15'})
+
+    def edit(self, *answers):
+        from resources.lib import pages
+        seen, answers = [], iter(answers)
+
+        def select(heading, lines, **kwargs):
+            seen.append([getattr(x, 'text', x) for x in lines])
+            return next(answers)
+        with patch.object(pages.xbmcgui, 'Dialog', lambda: types.SimpleNamespace(select=select), create=True), \
+                patch.object(pages.xbmcgui, 'ListItem', lambda a, b='': types.SimpleNamespace(text=(a, b)), create=True), \
+                patch.object(self.library, 'publish_tabs'):
+            return pages.edit(), seen
+
+    def test_rows_decide_without_a_choice(self):
+        self.assertEqual(self.library.hub_sections(), {1101: '1', 1102: '2'})
+
+    def test_choice_wins_and_can_be_taken_back(self):
+        from resources.lib import pages
+        pages.choose('1101', '8')
+        pages.choose('1102', '')
+        self.assertEqual(self.library.hub_sections(), {1101: '8'})
+        pages.choose('1101', None)
+        pages.choose('1102', '9')            # music has no such pages
+        self.assertEqual(self.library.hub_sections(), {1101: '1'})
+        self.setup.create(self.folder, [('1', 'Movies', 'movie')])       # a new menu starts from its rows again
+        self.assertEqual(pages.chosen(), {})
+
+    def test_page_is_told_to_be_mixed(self):
+        added, seen = self.edit(0, 1, -1)
+        self.assertFalse(added)
+        self.assertEqual([line[0] for line in seen[0]], ['Movies', 'Shows', 'Add a page: Knowledge'])
+        self.assertEqual(seen[1][2:], ['Movies', 'Shows', 'Knowledge'])
+        self.assertEqual(self.library.hub_sections(), {1102: '2'})
+
+    def test_library_without_a_page_gets_one(self):
+        added, seen = self.edit(2, -1)
+        self.assertTrue(added)
+        self.assertEqual([line[0] for line in seen[1]], ['Movies', 'Shows', 'Knowledge'])
+        self.assertEqual(self.library.hub_sections(), {1101: '1', 1102: '2', 1103: '8'})
+        self.assertEqual([h['window'] for h in self.setup.menu()], ['1101', '1102', '1103'])
+
+    def test_every_page_has_its_keys(self):
+        from resources.lib import actions
+        text = Path(__file__).resolve().parents[1].joinpath('keymap/plexux.xml').read_text(encoding='utf-8')
+        for window in self.setup.HUB_WINDOWS:
+            for number in (int(window), int(window) + 10000):
+                self.assertIn(f'<window{number}>', text)
+                self.assertIn(number, actions.WIDGET_WINDOWS)
+
+
+class RepositoryPageTests(unittest.TestCase):
+    """The address somebody types into Kodi, and the list behind it."""
+
+    def test_the_list_is_not_in_the_folder_that_kodi_has_opened(self):
+        # Kodi remembers a web folder it has listed: every file there without a link "does not exist" afterwards, and the
+        # repository said "Could not connect" (CFile::Open, CDirectoryCache::FileExists)
+        import importlib.util
+        import tempfile
+        import zipfile
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        spec = importlib.util.spec_from_file_location('plexux_release', os.path.join(root, 'release.py'))
+        release = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(release)
+        with tempfile.TemporaryDirectory() as release.PAGES:
+            release.repository([], 'https://example.org/PlexUX/', 'https://example.org/files/')
+            zips = [f for f in os.listdir(release.PAGES) if f.endswith('.zip')]
+            with zipfile.ZipFile(os.path.join(release.PAGES, zips[0])) as z:
+                own = z.read('repository.plexux/addon.xml').decode()
+            for tag in ('info compressed="false"', 'checksum'):
+                address = re.search(rf'<{tag}>https://example.org/PlexUX/([^<]+)<', own)[1]
+                self.assertIn('/', address)
+                self.assertTrue(os.path.exists(os.path.join(release.PAGES, address)))
+
+
+class AddonDescriptionTests(unittest.TestCase):
+    def test_the_first_extension_puts_it_under_program_add_ons(self):
+        # Kodi keeps only the first one of an add-on in a repository: with the service there it was listed under "Services"
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, 'addon.xml'), encoding='utf-8') as f:
+            first = re.search(r'<extension point="([^"]+)"[^>]*>\s*(?:<provides>(\w+)</provides>)?', f.read())
+        self.assertEqual((first[1], first[2]), ('xbmc.python.script', 'executable'))
+
+
+class InstallationTests(unittest.TestCase):
+    """A fresh Kodi: one add-on is installed, it brings the skin, then PlexKodiConnect, then the menu."""
+
+    def setUp(self):
+        from resources.lib import install
+        self.install = install
+        self.there, self.skin, self.calls, self.busy = {install.REPOSITORY}, 'skin.estuary', [], False
+        self.asks = False
+        self.values = {install.UPDATES: 0}
+        self.stored = {}
+        self.asked, self.question, self.has_videos, self.internet = [], None, False, True
+        self.built = True
+        addon = types.SimpleNamespace(getSetting=lambda n: self.stored.get(n, ''), setSetting=self.stored.__setitem__)
+
+        def rpc(method, setting, value=None):
+            if method.endswith('GetSettingValue'):
+                return {'value': self.values.get(setting)}
+            self.calls.append((setting, value))
+            self.values[setting] = value
+            if setting == 'lookandfeel.skin':
+                self.skin = value
+                self.kodi_asks(install.KEEP)
+
+        def condition(text):
+            return self.has_videos if 'HasContent' in text else self.question is not None
+
+        def yesno(heading, text, defaultbutton):
+            self.asked.append(defaultbutton)
+            return self.answer
+
+        def builtin(command, wait=False):
+            self.assertFalse(wait and 'Install' in command, 'stops all threads of the add-on')
+            self.calls.append(command)
+            if command == 'SendClick(10100,11)':
+                self.question = None
+            if command.startswith('InstallAddon('):
+                threading.Thread(target=self.kodi_installs, args=(command[13:-1],)).start()
+        for target, name, value in (
+                (install, 'rpc', rpc), (install, 'has', self.there.__contains__), (install, 'busy', lambda: self.busy or self.asks), (install, 'asks', lambda: self.asks),
+                (install.xbmc, 'executebuiltin', builtin), (install.xbmc, 'getSkinDir', lambda: self.skin),
+                (install.xbmcaddon, 'Addon', lambda *a: addon),
+                (install.xbmcgui, 'Dialog', lambda: types.SimpleNamespace(yesno=yesno, ok=lambda *a: True)),
+                (install.xbmcgui, 'DLG_YESNO_YES_BTN', 'yes'), (install.xbmcgui, 'DLG_YESNO_NO_BTN', 'no'),
+                (install.xbmc, 'getCondVisibility', condition), (install.xbmc, 'sleep', lambda ms: None),
+                (install.xbmc, 'Monitor', lambda: types.SimpleNamespace(waitForAbort=lambda s: time.sleep(0.02))),
+                (install.xbmc, 'getLocalizedString', lambda n: f'<{n}>'),
+                (install.xbmc, 'getInfoLabel', lambda text: f'text <{self.question}> text'),
+                (install, 'built', lambda: self.built), (install.setup, 'has_menu', lambda: True),
+                (install.persistence, 'follow', lambda active: self.calls.append(('keys', active)))):
+            change = patch.object(target, name, value, create=True)
+            change.start()
+            self.addCleanup(change.stop)
+        self.answer = True
+        self.work = install.Installation()
+
+    def test_the_pages_do_not_wait_for_the_end_of_the_first_sync(self):
+        # Kodi shows PlexKodiConnect's progress all the time: 25,000 titles are many minutes of an empty Home
+        self.there |= {self.install.SKIN, self.install.PKC}
+        self.skin, self.busy = self.install.SKIN, True
+        self.looks(3)
+        self.assertTrue(self.work.settled)
+
+    def first_sync(self, reading=True):
+        """PlexKodiConnect has just written down the libraries, there is no menu yet."""
+        from resources.lib import library
+        self.there |= {self.install.SKIN, self.install.PKC}
+        self.skin, self.busy, self.reading, self.told, self.filled = self.install.SKIN, True, reading, [], []
+        self.work = self.install.Installation(lambda: self.filled.append(1))
+        for target, name, value in (
+                (self.install.setup, 'has_menu', lambda: False), (self.install.setup, 'sections', lambda: [('1', 'Movies', 'movie')]),
+                (self.install.setup, 'ensure_menu', lambda: self.calls.append('menu') or True),
+                (self.install.setup, 'rebuild', lambda: self.calls.append('rebuild')),
+                (self.install, 'first_sync', lambda: self.reading),
+                (library, 'publish_tabs', lambda: None),
+                (self.install.xbmcgui, 'Dialog', lambda: types.SimpleNamespace(ok=lambda *a: self.told.append(list(self.calls))))):
+            change = patch.object(target, name, value, create=True)
+            change.start()
+            self.addCleanup(change.stop)
+
+    def test_it_says_that_reading_takes_a_while_before_it_builds_the_pages(self):
+        self.first_sync()
+        for _ in range(8):
+            self.looks(1)
+            if self.work.worker:
+                self.work.worker.join(2.0)
+        self.assertEqual(len(self.told), 1)
+        self.assertNotIn('rebuild', self.told[0], 'the skin must not load itself again under the window')
+        self.assertEqual(self.calls.count('rebuild'), 1)
+        self.assertEqual(len(self.filled), 2, 'the rows are made with the menu, not when the page opens')
+
+    def test_the_progress_of_the_sync_comes_back_after_the_new_menu(self):
+        self.first_sync()
+        self.work.told = True
+        self.looks(5)
+        self.assertNotIn('ActivateWindow(extendedprogressdialog)', self.calls)
+        self.busy = False                                   # the skin has loaded itself again
+        self.looks(1)
+        self.assertEqual(self.calls[-1], 'ActivateWindow(extendedprogressdialog)')
+        self.work.reload_end = 0.0                          # and it is not opened for ever
+        self.calls.clear()
+        self.looks(3)
+        self.assertEqual(self.calls, [])
+
+    def test_the_rows_follow_the_first_sync_until_it_is_over(self):
+        self.first_sync()
+        self.work.told = self.work.settled = True
+
+        def minute():
+            self.work.fill_next = 0.0
+            self.looks(1)
+            return len(self.filled)
+        self.assertEqual([minute(), minute()], [1, 2])
+        self.reading = False
+        self.assertEqual([minute(), minute()], [3, 3], 'once more at the end, then never again')
+
+    def test_a_box_that_has_read_everything_is_left_alone(self):
+        self.first_sync(reading=False)
+        self.looks(3)
+        self.assertEqual(self.filled, [])
+
+    def test_the_pages_wait_while_a_question_is_open(self):
+        self.there |= {self.install.SKIN, self.install.PKC}
+        self.skin, self.asks = self.install.SKIN, True
+        self.looks(5)
+        self.assertFalse(self.work.settled)
+
+    def kodi_asks(self, question):
+        """Kodi's own window: nothing goes on before somebody has answered."""
+        self.question = question
+        end = time.monotonic() + 2.0
+        while self.question and time.monotonic() < end:
+            time.sleep(0.01)
+        self.assertIsNone(self.question, 'nobody answered')
+
+    def kodi_installs(self, addon):
+        self.busy = True
+        self.kodi_asks(self.install.DOWNLOAD)
+        if self.internet and (self.values[self.install.UPDATES] == self.install.ANY or 'skin' not in addon):
+            self.there.add(addon)
+        self.busy = False
+
+    def looks(self, count):
+        for _ in range(count):
+            self.work.next = 0.0
+            self.work.tick()
+            if self.work.worker:
+                self.work.worker.join()
+
+    def test_from_one_add_on_to_the_menu(self):
+        install = self.install
+        self.looks(2)
+        # Kodi's own, older script.skinvariables would win otherwise; afterwards the setting is as before
+        self.assertEqual(self.calls, [('keys', False), (install.UPDATES, 1), 'InstallAddon(skin.plexux)', 'SendClick(10100,11)',
+                                      (install.UPDATES, 0), 'ActivateWindow(settings)', ('lookandfeel.skin', 'skin.plexux'),
+                                      'SendClick(10100,11)', 'ActivateWindow(home)'])
+        self.assertEqual(self.asked, ['yes'])
+        self.calls.clear()
+        self.looks(1)
+        self.assertEqual(self.calls, [('keys', True), (install.UPDATES, 1), f'InstallAddon({install.PKC})',
+                                      'SendClick(10100,11)', (install.UPDATES, 0)])
+        made = []
+        with patch.object(install.setup, 'has_menu', return_value=False), \
+                patch.object(install.setup, 'sections', side_effect=[[], ['1'], ['1', '2'], ['1', '2'], ['1', '2']]), \
+                patch.object(install.setup, 'ensure_menu', side_effect=lambda: made.append(1) or True), \
+                patch.object(install.setup, 'rebuild'), patch('resources.lib.library.publish_tabs'):
+            self.looks(4)
+            self.assertEqual(made, [])           # the libraries are still being chosen
+            self.looks(3)
+        self.assertEqual(made, [1])
+
+    def test_no_is_an_answer(self):
+        self.answer = False
+        self.looks(5)
+        self.assertEqual(self.calls, [('keys', False)])
+
+    def test_gives_up_when_nothing_was_installed(self):
+        self.internet = False
+        with patch.object(self.install.installed, '__defaults__', (0.6,)):
+            self.assertFalse(self.install.fetch('skin.plexux'))
+        self.assertEqual(self.values[self.install.UPDATES], 0)
+
+    def test_no_is_the_default_where_a_library_would_be_lost(self):
+        self.has_videos, self.answer = True, False
+        self.looks(5)
+        self.assertEqual(self.asked, ['no'])
+
+    def test_the_plex_part_waits_for_the_first_menus_of_the_skin(self):
+        self.there.add(self.install.SKIN)
+        self.skin, self.built = self.install.SKIN, False
+        self.looks(5)
+        self.assertEqual(self.calls, [('keys', True)])
+        self.built = True
+        self.looks(1)                       # it loads itself again now
+        self.assertEqual(self.calls, [('keys', True)])
+        self.looks(2)
+        self.assertIn(self.install.PKC, self.there)
+
+    def test_goes_on_when_the_skin_never_gets_there(self):
+        self.there.add(self.install.SKIN)
+        self.skin, self.built = self.install.SKIN, False
+        self.looks(int(self.install.BUILD / self.install.CHECK) + 3)
+        self.assertIn(self.install.PKC, self.there)
+
+    def test_other_questions_are_never_answered(self):
+        self.question = 12345
+        with self.install.agreed(self.install.DOWNLOAD):
+            time.sleep(0.3)
+        self.assertEqual((self.question, self.calls), (12345, []))
+
+    def test_waits_while_kodi_installs_or_asks(self):
+        self.busy = True
+        self.looks(5)
+        self.assertEqual(self.calls, [('keys', False)])
+
+    def test_another_skin_is_left_alone(self):
+        self.there.add(self.install.SKIN)
+        self.looks(5)
+        self.assertEqual(self.calls, [('keys', False)])
+
+    def test_setting_is_put_back_when_the_installation_fails(self):
+        with patch.object(self.install.xbmc, 'executebuiltin', side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.install.fetch('skin.plexux')
+        self.assertEqual(self.values[self.install.UPDATES], 0)
 
 
 class PickerTests(unittest.TestCase):

@@ -5,7 +5,7 @@
     skin/build.py --compare v3.9.0     what an update would mean: which patches still fit, what changed upstream
     skin/build.py --tag v3.9.0         build another version (pin it in upstream.json when it works)
 
-Needs the upstream repository as a local clone (upstream/af3-git, see upstream.json for the address).
+The original is cloned into upstream/af3-git the first time (address: upstream.json).
 """
 import argparse
 import glob
@@ -26,6 +26,7 @@ CLONE = os.path.join(ROOT, 'upstream', 'af3-git')
 sys.path.insert(0, HERE)
 import patches  # noqa: E402
 
+PKC = 'plugin.video.plexkodiconnect'
 DROP = ('.git', '.github', '.gitignore', '.gitattributes', 'Readme.md')
 
 
@@ -38,7 +39,16 @@ def git(*args):
     return subprocess.run(['git', '-C', CLONE, *args], check=True, capture_output=True).stdout
 
 
+def fetch(tag):
+    """The original as a clone in upstream/, made the first time somebody builds this."""
+    if not os.path.isdir(CLONE):
+        subprocess.run(['git', 'clone', '-q', pin()['repository'], CLONE], check=True)
+    if subprocess.run(['git', '-C', CLONE, 'rev-parse', '-q', '--verify', f'{tag}^{{commit}}'], capture_output=True).returncode:
+        git('fetch', '-q', '--tags', 'origin')
+
+
 def export(tag, target):
+    fetch(tag)
     shutil.rmtree(target, ignore_errors=True)
     os.makedirs(target)
     with tarfile.open(fileobj=io.BytesIO(git('archive', '--format=tar', tag))) as tar:
@@ -69,13 +79,30 @@ def apply_patches(target):
     return result
 
 
+def helper_version():
+    with open(os.path.join(ROOT, 'script.plexux.helper', 'addon.xml'), encoding='utf-8') as f:
+        return re.search(r'<addon[^>]* version="([^"]+)"', f.read())[1]
+
+
+def pkc_version():
+    """An older or the original PlexKodiConnect is replaced with the skin. Where there is none, install.py brings it later:
+    its questions would come up while Kodi changes the skin."""
+    folder = os.path.join(ROOT, 'pkc', 'patches', PKC)
+    found = []
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name), encoding='utf-8') as f:
+            found += re.findall(r'^\+<addon [^>]*version="([^"]+)"', f.read(), re.M)
+    return found[-1]
+
+
 def write_addon_xml(target, conf, tag):
     path = os.path.join(target, 'addon.xml')
     with open(path, encoding='utf-8') as f:
         text = f.read()
     text = patches.resub(text, r'<addon [^>]*>', f'<addon id="skin.plexux" name="PlexUX" '
                          f'provider-name="PlexUX, based on Arctic Fuse 3 by jurialmunkey" version="{conf["version"]}">')
-    text = patches.replace(text, '    </requires>', '        <import addon="script.plexux.helper" version="0.7.0" />\n    </requires>')
+    text = patches.replace(text, '    </requires>', f'        <import addon="script.plexux.helper" version="{helper_version()}" />\n'
+                                             f'        <import addon="{PKC}" version="{pkc_version()}" optional="true" />\n    </requires>')
     # rows, pictures and logos come from script.plexux.helper: its services would only cost time and memory
     text = patches.resub(text, r'\n\s*<import addon="plugin\.video\.themoviedb\.helper"[^>]*/>', '')
     text = re.sub(r'\n\s*<(summary|description) lang="(?!en|de)[^>]*>.*?</\1>', '', text)

@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Mon, 28 Dec 2026 17:42:25 +0100
+Subject: [PATCH] First sync: leave out what Plex knows nothing about, and no
+ black screen
+
+Libraries without an agent (home videos, recordings) are no longer chosen by
+default. The skin is not loaded again at the end if it is PlexUX.
+---
+ resources/lib/library_sync/sections.py | 4 ++++
+ resources/lib/sync.py                  | 6 ++++--
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/resources/lib/library_sync/sections.py b/resources/lib/library_sync/sections.py
+index 3df3361b..3904a9e4 100644
+--- a/resources/lib/library_sync/sections.py
++++ b/resources/lib/library_sync/sections.py
+@@ -192,6 +192,10 @@ class Section(object):
+         self.section_id = utils.cast(int, xml_element.get('key'))
+         self.name = api.title()
+         self.section_type = api.plex_type
++        if xml_element.get('agent', '').endswith('.none'):
++            # Home videos or recordings Plex knows nothing about. Often tens
++            # of thousands; the user can still choose them
++            self.sync_to_kodi = False
+         self.icon = api.one_artwork('composite')
+         self.artwork = api.one_artwork('art')
+         self.thumb = api.one_artwork('thumb')
+diff --git a/resources/lib/sync.py b/resources/lib/sync.py
+index 17c5f331..f2306fd8 100644
+--- a/resources/lib/sync.py
++++ b/resources/lib/sync.py
+@@ -197,8 +197,10 @@ class Sync(backgroundthread.KillableThread):
+                     initial_sync_done = True
+                     utils.settings('dbCreatedWithVersion', v.ADDON_VERSION)
+                     # Reload skin in order to ensure items showing up on Kodi
+-                    # Homescreen
+-                    utils.reload_skin()
++                    # Homescreen. PlexUX fills its rows during the sync, all
++                    # the screen would do is go black
++                    if xbmc.getSkinDir() != 'skin.plexux':
++                        utils.reload_skin()
+                     if library_sync.PLAYLIST_SYNC_ENABLED:
+                         playlist_monitor = playlists.kodi_playlist_monitor()
+                     self.start_additional_metadata(refresh=False)

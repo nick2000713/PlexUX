@@ -51,6 +51,21 @@ def _replace(source, target):
     os.replace(temporary, target)
 
 
+def follow(active):
+    """Our key mapping is there with our skin only: in another one its OK and Back would lead nowhere."""
+    if active:
+        return ensure_installed()
+    removed = []
+    for _, relative_target, _ in ASSETS:
+        target = os.path.join(_path('special://profile'), *relative_target.split('/'))
+        if os.path.exists(target) and _is_managed(target):
+            os.remove(target)
+            removed.append(relative_target)
+    if removed:
+        xbmc.executebuiltin('Action(reloadkeymaps)')
+    return {'removed': removed}
+
+
 def ensure_installed():
     """Restore missing/outdated managed assets and return a result summary."""
     addon_root = _path(xbmcaddon.Addon().getAddonInfo('path'))

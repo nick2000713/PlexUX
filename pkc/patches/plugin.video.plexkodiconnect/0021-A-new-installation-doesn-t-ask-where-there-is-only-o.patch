@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Mon, 28 Dec 2026 17:32:54 +0100
+Subject: [PATCH] A new installation doesn't ask where there is only one answer
+
+One server, or one home user without a PIN: take it. And with PlexUX the
+restart at the end only says what it does instead of waiting for an OK.
+---
+ resources/lib/initialsetup.py       | 16 +++++++++++++--
+ resources/lib/windows/userselect.py | 30 ++++++++++++++++++++++++-----
+ 2 files changed, 39 insertions(+), 7 deletions(-)
+
+diff --git a/resources/lib/initialsetup.py b/resources/lib/initialsetup.py
+index 21b6b579..def4ca04 100644
+--- a/resources/lib/initialsetup.py
++++ b/resources/lib/initialsetup.py
+@@ -406,7 +406,12 @@ class InitialSetup(object):
+                 # Let user pick server from a list
+                 # Close the PKC info "Searching for PMS"
+                 executebuiltin("Dialog.Close(all, true)")
+-                resp = utils.dialog('select', utils.lang(39012), dialoglist)
++                if len(serverlist) == 1:
++                    resp = 0
++                else:
++                    resp = utils.dialog('select',
++                                        utils.lang(39012),
++                                        dialoglist)
+                 if resp == -1:
+                     # User cancelled
+                     return
+@@ -652,7 +657,14 @@ class InitialSetup(object):
+             utils.settings('enableMusic', value='false')
+             utils.settings('InstallQuestionsAnswered', value='true')
+             utils.wipe_database(reboot=False)
+-            utils.reboot_kodi()
++            # Say what happens, there is nothing to answer
++            utils.dialog('notification',
++                         heading='{plex}',
++                         message=utils.lang(33033),
++                         icon='{plex}',
++                         time=5000)
++            app.APP.monitor.waitForAbort(3)
++            executebuiltin('RestartApp')
+             return
+ 
+         LOG.info('Showing install questions')
+diff --git a/resources/lib/windows/userselect.py b/resources/lib/windows/userselect.py
+index 0d1ace42..34d6fd20 100644
+--- a/resources/lib/windows/userselect.py
++++ b/resources/lib/windows/userselect.py
+@@ -45,6 +45,7 @@ class UserSelectWindow(kodigui.BaseWindow):
+         self.task = None
+         self.user = None
+         self.aborted = False
++        self.users = kwargs.pop('users', [])
+         kodigui.BaseWindow.__init__(self, *args, **kwargs)
+ 
+     def onFirstInit(self):
+@@ -106,10 +107,8 @@ class UserSelectWindow(kodigui.BaseWindow):
+     def start(self):
+         self.setProperty('busy', '1')
+         try:
+-            users = plex_tv.plex_home_users(utils.settings('plexToken'))
+-
+             items = []
+-            for user in users:
++            for user in self.users:
+                 # thumb, back = image.getImage(user.thumb, user.id)
+                 # mli = kodigui.ManagedListItem(user.title, thumbnailImage=thumb, data_source=user)
+                 mli = kodigui.ManagedListItem(user.title, user.title[0].upper(), data_source=user)
+@@ -120,7 +119,7 @@ class UserSelectWindow(kodigui.BaseWindow):
+                 items.append(mli)
+ 
+             self.userList.addItems(items)
+-            self.task = UserThumbTask().setup(users, self.userThumbCallback)
++            self.task = UserThumbTask().setup(self.users, self.userThumbCallback)
+             backgroundthread.BGThreader.addTask(self.task)
+ 
+             self.setFocusId(self.USER_LIST_ID)
+@@ -183,6 +182,23 @@ class UserSelectWindow(kodigui.BaseWindow):
+             self.task.cancel()
+ 
+ 
++def only_user(users):
++    """
++    Returns the HomeUser if there is no choice and no PIN to ask for, else None
++    """
++    if len(users) != 1 or users[0].isProtected:
++        return
++    user = users[0]
++    user.authToken = plex_tv.switch_home_user(
++        user.id,
++        None,
++        utils.settings('plexToken'),
++        utils.settings('plex_machineIdentifier'))
++    if user.authToken is not None:
++        LOG.info('There is only one home user: %s', user)
++        return user
++
++
+ def start():
+     """
+     Hit this function to open a dialog to choose the Plex user
+@@ -195,12 +211,16 @@ def start():
+     aborted : bool
+         True if the user cancelled the dialog
+     """
++    users = plex_tv.plex_home_users(utils.settings('plexToken'))
++    user = only_user(users)
++    if user:
++        return user, False
+     # Fix for:
+     #   DEBUG: Activating window ID: 13000
+     #   INFO: Activate of window '13000' refused because there are active modal dialogs
+     #   DEBUG: Activating window ID: 13000
+     xbmc.executebuiltin("Dialog.Close(all, true)")
+-    w = UserSelectWindow.open()
++    w = UserSelectWindow.open(users=users)
+     user, aborted = w.user, w.aborted
+     del w
+     return user, aborted

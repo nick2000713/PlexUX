@@ -552,6 +552,13 @@ def patch_actions(text):
     return text.replace('fff4511e', PLEX_ORANGE), 'fff4511e' in text
 
 
+def patch_addon_browser(text):
+    """The browser sets its focus a moment after it has opened. When the skin was chosen from there, Kodi's "Keep skin?" is
+    in front by then, loses its focus, takes no key any more and goes back to the old skin after ten seconds."""
+    return replace(text, '<onload>AlarmClock(refocus,',
+                   '<onload condition="Skin.HasSetting(PlexUX.Defaults)">AlarmClock(refocus,'), 1
+
+
 def patch_startup_background(text):
     """Arctic Fuse's landscape (season, time of day and weather are read live, so it never gets stuck on one season)
     stays the start picture; Skin.HasSetting(Startup.Neutral) or a missing image add-on shows PlexUX's plain one."""
@@ -836,7 +843,7 @@ def patch_hub_change(text):
                    '            <onload>SetProperty(plexux_open,1,Home)</onload>\n'
                    # Kodi gives a page the focus it had before: a hub left from a row (Home key) and entered again from the
                    # side menu threw the user out of the menu
-                   f'            <onunload condition="{" | ".join(f"Window.Next({w})" for w in ("home", 1101, 1102, 1103, 1104))}">SetFocus(300)</onunload>\n')
+                   f'            <onunload condition="{" | ".join(f"Window.Next({w})" for w in ("home", 1101, 1102, 1103, 1104, 1106, 1107, 1108, 1109))}">SetFocus(300)</onunload>\n')
     text = text[:a] + body + text[b:]
     fade = '<animation effect="fade" start="100" end="0" time="%d" delay="%d" tween="sine" easing="inout" condition="' + ROWS_THERE + '%s">Conditional</animation>'
     # The first row stays whole until the new posters lie over it: two half clear pictures let the black through, the
@@ -1282,6 +1289,7 @@ PATCHES = [
     ('1080i/Dialog_DialogSelect.xml', patch_player_select, 'Auswahllisten im Player im selben schmalen Feld'),
     ('1080i/DialogSelect.xml', patch_player_select_window, 'Dasselbe: welches Aussehen gilt, solange ein Video läuft'),
     ('shortcuts/generator/data/parts/hub_include.xmltemplate', patch_hub_include, 'Namen der Hubs im Seitenmenü'),
+    ('1080i/AddonBrowser.xml', patch_addon_browser, 'Kodis Frage nach dem Wechsel des Skins behält den Fokus'),
     ('1080i/Startup.xml', patch_startup, 'Start ohne Skripte; Voreinstellungen beim ersten Start'),
     ('1080i/Custom_1198_Dialog_Startup.xml', patch_splash_dialog, 'Startbild weg, sobald die erste Reihe da ist'),
     ('1080i/Includes_Hubs.xml', patch_splash_onload, 'Kein Skript beim ersten Öffnen der Hubs'),

@@ -15,8 +15,8 @@ import xbmcgui
 WINDOW_HOME = 10000
 WINDOW_VIDEOS = 10025
 WINDOW_SCRIPT = 13000      # the first of the windows scripts open
-# AF3 hub windows 1101-1104 (custom window ids are offset by WINDOW_HOME)
-WIDGET_WINDOWS = {WINDOW_HOME} | {i + o for i in range(1101, 1105) for o in (0, WINDOW_HOME)}
+# AF3 hub windows 1101-1104 and 1106-1109 (custom window ids are offset by WINDOW_HOME)
+WIDGET_WINDOWS = {WINDOW_HOME} | {i + o for i in (*range(1101, 1105), *range(1106, 1110)) for o in (0, WINDOW_HOME)}
 # AF3 search window: its results are library items too, shown with the same info/logo as a hub
 SEARCH_WINDOWS = {1105, 1105 + WINDOW_HOME}
 WIDGET_WINDOWS |= SEARCH_WINDOWS
@@ -147,7 +147,10 @@ def on_search_select():
 def on_select():
     window = xbmcgui.getCurrentWindowId()
     # one question instead of three: Kodi answers each with the next frame (42 ms at 24 Hz)
-    item = jsonrpc('XBMC.GetInfoLabels', labels=['ListItem.DBTYPE', 'ListItem.DBID', 'ListItem.Art(plexux_blur)'])
+    item = jsonrpc('XBMC.GetInfoLabels', labels=['ListItem.DBTYPE', 'ListItem.DBID', 'ListItem.Art(plexux_blur)',
+                                                    'ListItem.Property(plexux_hint)'])
+    if item.get('ListItem.Property(plexux_hint)'):          # "still being read": nothing to open
+        return
     dbtype, dbid = item.get('ListItem.DBTYPE'), item.get('ListItem.DBID') or ''
     dbtype, dbid = (dbtype, int(dbid)) if dbtype and dbid.isdigit() and int(dbid) > 0 else (None, None)
     if window in WIDGET_WINDOWS and dbtype in ('episode', 'movie', 'tvshow', 'season'):

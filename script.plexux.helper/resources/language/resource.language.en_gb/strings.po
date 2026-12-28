@@ -483,6 +483,22 @@ msgctxt "#32233"
 msgid "Your own changes to menu and rows are replaced. Continue?"
 msgstr ""
 
+msgctxt "#32234"
+msgid "Titles and descriptions, only on this device"
+msgstr ""
+
+msgctxt "#32235"
+msgid "As on the Plex server"
+msgstr ""
+
+msgctxt "#32236"
+msgid "English"
+msgstr ""
+
+msgctxt "#32237"
+msgid "Like Kodi"
+msgstr ""
+
 msgctxt "#32240"
 msgid "Device"
 msgstr ""
@@ -541,4 +557,52 @@ msgstr ""
 
 msgctxt "#32266"
 msgid "No subtitles"
+msgstr ""
+
+msgctxt "#32270"
+msgid "Set up PlexUX now? Kodi gets the PlexUX interface and PlexKodiConnect (about 200 MB). Then you sign in to Plex and choose your libraries."
+msgstr ""
+
+msgctxt "#32271"
+msgid "Kodi could not install everything. Check the internet connection, then open PlexUX under Program add-ons to try again."
+msgstr ""
+
+msgctxt "#32272"
+msgid "Careful: Kodi's own video library is emptied for that. Your files are not touched, but make a backup first if you use it."
+msgstr ""
+
+msgctxt "#32273"
+msgid "By its rows: %s"
+msgstr ""
+
+msgctxt "#32274"
+msgid "No library: a mixed page without tabs, like Home"
+msgstr ""
+
+msgctxt "#32275"
+msgid "Add a page: %s"
+msgstr ""
+
+msgctxt "#32276"
+msgid "Which library belongs to %s?"
+msgstr ""
+
+msgctxt "#32277"
+msgid "none"
+msgstr ""
+
+msgctxt "#32278"
+msgid "Pages and their libraries…"
+msgstr ""
+
+msgctxt "#32279"
+msgid "Kodi now reads your libraries from Plex. With many thousands of titles that takes up to an hour.[CR][CR]You don't have to wait: the pages come in a few seconds, and what is still missing appears bit by bit by itself."
+msgstr ""
+
+msgctxt "#32280"
+msgid "Still being read"
+msgstr ""
+
+msgctxt "#32281"
+msgid "PlexKodiConnect is reading this library from Plex. Its titles appear here by themselves."
 msgstr ""

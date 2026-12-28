@@ -25,6 +25,7 @@ class Refresher(threading.Thread):
         super().__init__(daemon=True)
         self._lock = threading.Lock()
         self._due = {'continue': time.monotonic() + 3, 'library': time.monotonic() + 8, 'lists': time.monotonic() + 25}
+        self._quick = False        # titles first, their pictures afterwards
         self._force = False        # resume points changed: reload even when Plex's order is the same
         self._last = 0.0
         self._wake = threading.Event()
@@ -42,6 +43,12 @@ class Refresher(threading.Thread):
     def library_changed(self):
         search.INDEX.stale = True
         self.ask('library', 4)
+
+    def fill(self):
+        """During the first sync: what has been read since the last time. Its pictures take longer than the next minute."""
+        self._quick = True
+        self.library_changed()
+        self.ask('continue')
 
     def _take(self):
         now = time.monotonic()
@@ -65,12 +72,12 @@ class Refresher(threading.Thread):
                 changed = widgets.fetch_keys(key, limit) or changed
         return changed
 
-    def _write(self, what):
+    def _write(self, what, quick=False):
         """Rows first, then the signal: the page swaps finished rows and stays still when nothing changed."""
         new = True
         while new:
             started = time.monotonic()
-            changed, new = widgets.write_rows(lambda info: (info == 'continue') == (what == 'continue'))
+            changed, new = widgets.write_rows(lambda info: (info == 'continue') == (what == 'continue'), quick)
             if changed:
                 self._bump(CONTINUE if what == 'continue' else LIBRARY_ROWS)
                 log(f'home rows: {what} changed, written in {(time.monotonic() - started) * 1000:.0f} ms')
@@ -117,6 +124,9 @@ class Refresher(threading.Thread):
                         if force and what == 'continue':        # watched something here: Kodi knows it before Plex
                             self._write(what)
                         self._fetch(what)
+                    if what == 'library' and self._quick:
+                        self._quick = False
+                        self._write(what, quick=True)
                     self._write(what)
                     self._pictures = None
                     self.ask('spare', 20)
