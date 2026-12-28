@@ -1,0 +1,4 @@
+# static, so one file runs on every CoreELEC / LibreELEC version; Rust's own linker, no cross compiler needed
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+rustflags = ["-C", "target-feature=+crt-static"]

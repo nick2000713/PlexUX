@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Sun, 27 Dec 2026 15:24:28 +0100
+Subject: [PATCH] No reuselanguageinvoker
+
+Kodi 22 with Python 3.14 crashed when such an interpreter was torn down.
+---
+ addon.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/addon.xml b/addon.xml
+index 2b81b7a2..1b585698 100644
+--- a/addon.xml
++++ b/addon.xml
+@@ -41,7 +41,7 @@
+   </extension>
+   <extension point="xbmc.addon.metadata">
+     <!-- see e.g. https://github.com/xbmc/xbmc/pull/14136 -->
+-    <reuselanguageinvoker>true</reuselanguageinvoker>
++    <reuselanguageinvoker>false</reuselanguageinvoker>
+     <assets>
+         <icon>icon.png</icon>
+         <fanart>fanart.jpg</fanart>

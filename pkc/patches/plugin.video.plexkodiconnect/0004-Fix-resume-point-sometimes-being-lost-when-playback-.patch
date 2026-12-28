@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: scm2ejm <2116786+scm2ejm@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 06:33:28 +0000
+Subject: [PATCH] Fix resume point sometimes being lost when playback is
+ stopped
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ resources/lib/plex_companion/playstate.py | 14 +++++++++++++-
+ 1 file changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/resources/lib/plex_companion/playstate.py b/resources/lib/plex_companion/playstate.py
+index a538c16f..409ea93d 100644
+--- a/resources/lib/plex_companion/playstate.py
++++ b/resources/lib/plex_companion/playstate.py
+@@ -36,7 +36,19 @@ def update_player_info(players):
+     """
+     for player in players.values():
+         playerid = player['playerid']
+-        app.PLAYSTATE.player_states[playerid].update(js.get_player_props(playerid))
++        status = app.PLAYSTATE.player_states[playerid]
++        info = js.get_player_props(playerid)
++        item = app.PLAYSTATE.item
++        if item and item.plex_id == status['plex_id'] and \
++                info['position'] in (status['position'], -1) and \
++                timing.kodi_time_to_millis(status['totaltime']) and \
++                not timing.kodi_time_to_millis(info['totaltime']):
++            # Playback is just being stopped and Kodi returns 0 for both. Keep
++            # the last values for the resume point. (The playlist position stays
++            # or turns to -1. If the next item is about to start, it is the new
++            # one already)
++            del info['time'], info['totaltime'], info['position']
++        status.update(info)
+         app.PLAYSTATE.player_states[playerid]['volume'] = js.get_volume()
+         app.PLAYSTATE.player_states[playerid]['muted'] = js.get_muted()
+ 

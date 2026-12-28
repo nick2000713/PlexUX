@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Sun, 27 Dec 2026 15:24:52 +0100
+Subject: [PATCH] Kodi 22: no reuselanguageinvoker, text instead of bytes for
+ translatePath
+
+---
+ addon.xml  | 4 ++--
+ default.py | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/addon.xml b/addon.xml
+index 5e3666e..f78cfa2 100644
+--- a/addon.xml
++++ b/addon.xml
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+-<addon id="plugin.video.plexkodiconnect.tvshows" name="PlexKodiConnect Helper TV Shows" version="3.0.2" provider-name="croneter">
++<addon id="plugin.video.plexkodiconnect.tvshows" name="PlexKodiConnect Helper TV Shows" version="3.0.2+plexux.1" provider-name="croneter, PlexUX">
+     <requires>
+         <import addon="xbmc.python" version="3.0.0"/>
+     </requires>
+@@ -8,7 +8,7 @@
+     </extension>
+     <extension point="xbmc.addon.metadata">
+         <!-- see e.g. https://github.com/xbmc/xbmc/pull/14136 -->
+-        <reuselanguageinvoker>true</reuselanguageinvoker>
++        <reuselanguageinvoker>false</reuselanguageinvoker>
+         <summary lang="en">PKC Dependency Add-On</summary>
+         <description lang="en">PlexKodiConnect add-on for tv shows</description>
+         <platform>all</platform>
+diff --git a/default.py b/default.py
+index 77830ae..5b1e868 100644
+--- a/default.py
++++ b/default.py
+@@ -13,7 +13,7 @@ import xbmcaddon
+ # Import from the main pkc add-on
+ __addon__ = xbmcaddon.Addon(id='plugin.video.plexkodiconnect')
+ __temp_path__ = os.path.join(__addon__.getAddonInfo('path'), 'resources', 'lib')
+-__base__ = xbmcvfs.translatePath(__temp_path__.encode('utf-8'))
++__base__ = xbmcvfs.translatePath(__temp_path__)
+ sys.path.append(__base__)
+ 
+ import transfer, loghandler

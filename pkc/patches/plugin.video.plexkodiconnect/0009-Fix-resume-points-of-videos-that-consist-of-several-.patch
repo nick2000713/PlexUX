@@ -1,0 +1,321 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: scm2ejm <2116786+scm2ejm@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 23:43:29 +0000
+Subject: [PATCH] Fix resume points of videos that consist of several files
+
+Kodi gives us positions within the current file, but for the PMS they are
+relative to the start of the first file. Convert the positions we send to the
+PMS and save in the Kodi DB, and start with the part the resume point is in.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ resources/lib/app/playstate.py            |  1 +
+ resources/lib/kodimonitor.py              | 14 +++++++---
+ resources/lib/playback.py                 | 25 ++++++++++++++++--
+ resources/lib/playlist_func.py            | 31 +++++++++++++++++++---
+ resources/lib/plex_api/base.py            | 13 +++++++++
+ resources/lib/plex_companion/playstate.py | 32 +++++++++++++++++++----
+ 6 files changed, 102 insertions(+), 14 deletions(-)
+
+diff --git a/resources/lib/app/playstate.py b/resources/lib/app/playstate.py
+index 68930918..cd260a7c 100644
+--- a/resources/lib/app/playstate.py
++++ b/resources/lib/app/playstate.py
+@@ -29,6 +29,7 @@ class PlayState(object):
+         'plex_id': None,
+         'plex_type': None,
+         'container_key': None,
++        'item': None,  # PlaylistItem() this status belongs to
+         'volume': 100,
+         'muted': False,
+         'playmethod': None,
+diff --git a/resources/lib/kodimonitor.py b/resources/lib/kodimonitor.py
+index 0c8e86cc..cef1703d 100644
+--- a/resources/lib/kodimonitor.py
++++ b/resources/lib/kodimonitor.py
+@@ -376,6 +376,7 @@ class KodiMonitor(xbmc.Monitor):
+         status.update(info)
+         LOG.debug('Set the Plex container_key to: %s', container_key)
+         status['container_key'] = container_key
++        status['item'] = item
+         status['file'] = path
+         status['kodi_id'] = kodi_id
+         status['kodi_type'] = kodi_type
+@@ -490,6 +491,12 @@ def _playback_progress(status, ended, db_item):
+               v.KODI_IGNORESECONDSATSTART,
+               v.KODI_IGNOREPERCENTATEND)
+     totaltime = float(timing.kodi_time_to_millis(status['totaltime'])) / 1000
++    time = float(timing.kodi_time_to_millis(status['time'])) / 1000
++    # Kodi decides based on the current file only
++    kodi_time, kodi_progress = time, time / (totaltime or 0.000001)
++    if status['item']:
++        # NOT app.PLAYSTATE.item: that might already be the next part
++        time, totaltime = status['item'].add_previous_parts(time, totaltime)
+     # Safety net should we ever get 0
+     totaltime = totaltime or 0.000001
+     last_played = timing.kodi_now()
+@@ -506,7 +513,6 @@ def _playback_progress(status, ended, db_item):
+         time = 0.0
+         progress = 0.0
+     else:
+-        time = float(timing.kodi_time_to_millis(status['time'])) / 1000
+         progress = time / totaltime
+         LOG.debug('time %s, totaltime %s, progress %s, MARK_PLAYED_AT %s',
+                   time, totaltime, progress, v.MARK_PLAYED_AT)
+@@ -532,10 +538,10 @@ def _playback_progress(status, ended, db_item):
+         LOG.debug('Deduced that video has ended: %s', ended)
+         # Did we reach a different decision than Kodi and must thus reload
+         # the skin to reflect that?
+-        if not ended and progress > v.KODI_PLAYCOUNTMINIMUMPERCENT:
++        if not ended and kodi_progress > v.KODI_PLAYCOUNTMINIMUMPERCENT:
+             reload_skin = True
+-        elif time > v.IGNORE_SECONDS_AT_START \
+-                and time < v.KODI_IGNORESECONDSATSTART:
++        elif kodi_time > v.IGNORE_SECONDS_AT_START \
++                and kodi_time < v.KODI_IGNORESECONDSATSTART:
+             reload_skin = True
+     if ended:
+         playcount += 1
+diff --git a/resources/lib/playback.py b/resources/lib/playback.py
+index 181a4610..38f372b5 100644
+--- a/resources/lib/playback.py
++++ b/resources/lib/playback.py
+@@ -250,6 +250,7 @@ def _playback_init(plex_id, plex_type, playqueue, pos, resume):
+     offset = _use_kodi_db_offset(playqueue.items[pos].plex_id,
+                                  playqueue.items[pos].plex_type,
+                                  playqueue.items[pos].offset) if resume else 0
++    pos, offset = _part_for_offset(playqueue, pos, offset)
+     # New thread to release this one sooner (e.g. harddisk spinning up)
+     thread = Thread(target=threaded_playback,
+                     args=(playqueue.kodi_pl, pos, offset))
+@@ -374,7 +375,8 @@ def _prep_playlist_stack(xml, resume):
+                 'file': path,
+                 'xml_video_element': item,
+                 'listitem': listitem,
+-                'part': part,
++                # For direct paths, the Kodi DB only has the file of part 1
++                'part': None if kodi_id and app.SYNC.direct_paths else part,
+                 'playcount': api.viewcount(),
+                 'offset': api.resume_point(),
+                 'resume': resume if part == 0 and i + 1 == len(xml) else None,
+@@ -414,6 +416,21 @@ def _process_stack(playqueue, stack):
+         pos += 1
+ 
+ 
++def _part_for_offset(playqueue, pos, offset):
++    """
++    Returns the tuple (pos, offset) of the part to start with if the video at
++    playqueue position pos consists of several files. offset [seconds] is
++    relative to the start of the first part
++    """
++    durations = playqueue.items[pos].part_durations() if offset else []
++    for duration in durations[:-1]:
++        if offset < duration:
++            break
++        offset -= duration
++        pos += 1
++    return pos, offset
++
++
+ def _use_kodi_db_offset(plex_id, plex_type, plex_offset):
+     """
+     Do NOT use item.offset directly but get it from the Kodi DB (Plex might not
+@@ -557,10 +574,13 @@ def play_xml(playqueue, xml, offset=None, start_plex_id=None):
+               offset, start_plex_id)
+     start_item = start_plex_id if start_plex_id is not None \
+         else playqueue.selectedItemID
+-    for startpos, video in enumerate(xml):
++    startpos = 0
++    for video in xml:
+         api = API(video)
+         if api.plex_id == start_item:
+             break
++        # One playqueue element per part, see _prep_playlist_stack()
++        startpos += len(video[0])
+     else:
+         startpos = 0
+     stack = _prep_playlist_stack(xml, resume=False)
+@@ -568,6 +588,7 @@ def play_xml(playqueue, xml, offset=None, start_plex_id=None):
+         stack[startpos]['resume'] = True
+     _process_stack(playqueue, stack)
+     LOG.debug('Playqueue after play_xml update: %s', playqueue)
++    startpos, offset = _part_for_offset(playqueue, startpos, offset)
+     thread = Thread(target=threaded_playback,
+                     args=(playqueue.kodi_pl, startpos, offset))
+     LOG.debug('Done play_xml, starting Kodi player at position %s', startpos)
+diff --git a/resources/lib/playlist_func.py b/resources/lib/playlist_func.py
+index a80f699f..bc6f6066 100644
+--- a/resources/lib/playlist_func.py
++++ b/resources/lib/playlist_func.py
+@@ -38,7 +38,7 @@ class PlaylistItem(object):
+     playmethod = None  [str] either 'DirectPath', 'DirectStream', 'Transcode'
+     playcount = None   [int] how many times the item has already been played
+     offset = None      [int] the item's view offset UPON START in Plex time
+-    part = 0           [int] part number if Plex video consists of mult. parts
++    part = None        [int] part number if we queued all parts of a Plex video
+     force_transcode    [bool] defaults to False
+     """
+ 
+@@ -58,8 +58,9 @@ class PlaylistItem(object):
+         self.playerid = None
+         # Transcoding quality, if needed
+         self.quality = None
+-        # If Plex video consists of several parts; part number
+-        self.part = 0
++        # If Plex video consists of several parts; part number. None if we did
++        # not add the parts to the queue ourselves (e.g. direct paths)
++        self.part = None
+         self.force_transcode = False
+         # Shall we ask user to resume this item?
+         #   None: ask user to resume
+@@ -90,6 +91,30 @@ class PlaylistItem(object):
+         self._uri = ('server://%s/com.plexapp.plugins.library/library/metadata/%s' %
+                      (app.CONN.machine_identifier, value))
+ 
++    def part_durations(self):
++        """
++        Returns the durations [seconds] of all parts of this video
++
++        The list is empty if the video consists of a single file.
++        """
++        if self.part is None or self.api is None:
++            return []
++        durations = self.api.part_durations()
++        return durations if len(durations) > 1 and all(durations) else []
++
++    def add_previous_parts(self, time, totaltime):
++        """
++        Returns the tuple (time, totaltime) [seconds] for the entire video
++
++        Kodi plays the files of a video with several parts one by one, whereas
++        Plex positions (and thus our resume points) are relative to the start
++        of the very first part.
++        """
++        durations = self.part_durations()
++        if not durations:
++            return time, totaltime
++        return time + sum(durations[:self.part]), sum(durations)
++
+     @property
+     def uri(self):
+         return self._uri
+diff --git a/resources/lib/plex_api/base.py b/resources/lib/plex_api/base.py
+index a491efdb..7539c6bb 100644
+--- a/resources/lib/plex_api/base.py
++++ b/resources/lib/plex_api/base.py
+@@ -416,6 +416,19 @@ class Base(object):
+         runtime = cast(float, self.xml.get('duration')) or 0.0
+         return int(runtime * v.PLEX_TO_KODI_TIMEFACTOR)
+ 
++    def part_durations(self):
++        """
++        Returns a list with the durations [float, seconds] of all the files
++        this element consists of. Usually, that's just one.
++        Returns an empty list if there are several versions of the element, as
++        the user might still have to choose one.
++        """
++        media = self.xml.findall('./Media')
++        if len(media) != 1:
++            return []
++        return [(cast(float, part.get('duration')) or 0.0) * v.PLEX_TO_KODI_TIMEFACTOR
++                for part in media[0].findall('./Part')]
++
+     def leave_count(self):
+         """
+         Returns the following dict or None
+diff --git a/resources/lib/plex_companion/playstate.py b/resources/lib/plex_companion/playstate.py
+index a3e12bb1..6c286d34 100644
+--- a/resources/lib/plex_companion/playstate.py
++++ b/resources/lib/plex_companion/playstate.py
+@@ -177,7 +177,7 @@ class PlaystateMgr(backgroundthread.KillableThread):
+             for subscriber in self.subscribers.values():
+                 subscriber.send_timeline(message, state)
+ 
+-    def pms_timeline_per_player(self, playerid, message):
++    def pms_timeline_per_player(self, playerid, message, item):
+         """
+         Sending the "normal", non-Companion playstate to the PMS works a bit
+         differently
+@@ -187,6 +187,14 @@ class PlaystateMgr(backgroundthread.KillableThread):
+         if message[playerid].attrib.get('state') != 'stopped':
+             params = proxy_params()
+             params.update(message[playerid].attrib)
++            if item and 'time' in params:
++                # Companion devices seek within the current file, the PMS wants
++                # the position within the entire video
++                time, duration = item.add_previous_parts(
++                    int(params['time']) / 1000.0,
++                    int(params['duration']) / 1000.0)
++                params['time'] = str(int(round(time * 1000)))
++                params['duration'] = str(int(round(duration * 1000)))
+             self.last_pms_msg[playerid] = params
+         else:
+             self.last_pms_msg[playerid].update({'state': 'stopped'})
+@@ -205,11 +213,11 @@ class PlaystateMgr(backgroundthread.KillableThread):
+         if not req.ok:
+             log_error(log.error, 'Failed reporting playback progress', req)
+ 
+-    def pms_timeline(self, players, message):
++    def pms_timeline(self, players, message, item=None):
+         players = players if players else \
+             {0: {'playerid': 0}, 1: {'playerid': 1}, 2: {'playerid': 2}}
+         for player in players.values():
+-            self.pms_timeline_per_player(player['playerid'], message)
++            self.pms_timeline_per_player(player['playerid'], message, item)
+ 
+     def wait_while_suspended(self):
+         should_shutdown = super().wait_while_suspended()
+@@ -236,6 +244,7 @@ class PlaystateMgr(backgroundthread.KillableThread):
+         self._start_webserver()
+         self.gdm.start()
+         last_check = timing.unix_timestamp()
++        playing = None
+         while not self.should_cancel():
+             if self.should_suspend():
+                 self.close_connections()
+@@ -262,6 +271,11 @@ class PlaystateMgr(backgroundthread.KillableThread):
+                 last_check = now
+             # Then check for Kodi playback
+             players = js.get_players()
++            item = app.PLAYSTATE.item
++            # Is Kodi playing it already or still the previous part?
++            started = item and any(
++                app.PLAYSTATE.player_states[x['playerid']].get('item') is item
++                for x in players.values())
+             if not players and signaled_playback_stop:
+                 self.sleep(1)
+                 continue
+@@ -285,7 +299,7 @@ class PlaystateMgr(backgroundthread.KillableThread):
+                     self.companion_timeline(self.stopped_timeline)
+                 self.sleep(1)
+                 continue
+-            elif not app.PLAYSTATE.item:
++            elif not item:
+                 # Not a Plex item currently playing
+                 self.sleep(1)
+                 continue
+@@ -300,6 +314,7 @@ class PlaystateMgr(backgroundthread.KillableThread):
+                     # the currently playing item, Kodi has not opened its
+                     # streams yet or just changed the player. Just skip for now
+                     self.sleep(1)
++                    playing = None
+                     continue
+                 else:
+                     # Kodi will started with 'stopped' - make sure we're
+@@ -310,8 +325,15 @@ class PlaystateMgr(backgroundthread.KillableThread):
+                     else:
+                         continue
+                     signaled_playback_stop = False
++                was_playing, playing = playing, item if started else None
++                if item and item.part_durations() and \
++                        not (app.PLAYSTATE.item is playing is was_playing):
++                    # The next part is about to start or has just started. Kodi
++                    # might still give us the position within the previous one
++                    self.sleep(1)
++                    continue
+             # Send the playback progress info to the PMS
+-            self.pms_timeline(players, message)
++            self.pms_timeline(players, message, item)
+             # Send the info to all Companion devices via the PMS
+             self.companion_timeline(message)
+             self.sleep(1)

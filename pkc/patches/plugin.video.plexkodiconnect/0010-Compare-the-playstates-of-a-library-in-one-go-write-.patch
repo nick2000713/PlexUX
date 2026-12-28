@@ -1,0 +1,329 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Sun, 27 Dec 2026 15:24:28 +0100
+Subject: [PATCH] Compare the playstates of a library in one go; write Plex
+ ratings to Kodi
+
+Every sync wrote the watched state of every single title again, 26,000 times on the test box, and kept both databases
+locked meanwhile: 20 of the 25 seconds of a sync. Now only what differs is written. The list comes from
+resources/bin/<machine>/plexux-list (Rust), without it from PKC itself.
+
+update_userrating() passed the column as a parameter and never found a row.
+---
+ resources/lib/kodi_db/video.py           |   5 +-
+ resources/lib/library_sync/full_sync.py  |  75 ++++++++-
+ resources/lib/library_sync/playstates.py | 189 +++++++++++++++++++++++
+ 3 files changed, 260 insertions(+), 9 deletions(-)
+ create mode 100644 resources/lib/library_sync/playstates.py
+
+diff --git a/resources/lib/kodi_db/video.py b/resources/lib/kodi_db/video.py
+index a5f5476a..cf74f65f 100644
+--- a/resources/lib/kodi_db/video.py
++++ b/resources/lib/kodi_db/video.py
+@@ -1113,8 +1113,9 @@ class KodiVideoDB(common.KodiDBBase):
+         elif kodi_type == v.KODI_TYPE_SHOW:
+             table = kodi_type
+             identifier = 'idShow'
+-        self.cursor.execute('''UPDATE %s SET userrating = ? WHERE ? = ?''' % table,
+-                            (userrating, identifier, kodi_id))
++        # A column cannot be passed as a parameter: this never found anything
++        self.cursor.execute('UPDATE %s SET userrating = ? WHERE %s = ?'
++                            % (table, identifier), (userrating, kodi_id))
+ 
+     @property
+     def has_video_version_table(self):
+diff --git a/resources/lib/library_sync/full_sync.py b/resources/lib/library_sync/full_sync.py
+index 29e406f9..08436472 100644
+--- a/resources/lib/library_sync/full_sync.py
++++ b/resources/lib/library_sync/full_sync.py
+@@ -8,7 +8,7 @@ import xbmcgui
+ from .get_metadata import GetMetadataThread
+ from .fill_metadata_queue import FillMetadataQueue
+ from .process_metadata import ProcessMetadataThread
+-from . import common, sections
++from . import common, playstates, sections
+ from .. import utils, timing, backgroundthread as bg, variables as v, app
+ from .. import plex_functions as PF, itemtypes, path_ops
+ 
+@@ -136,6 +136,63 @@ class FullSync(common.LibrarySyncMixin, bg.KillableThread):
+             LOG.error('Could not entirely process section %s', section)
+             self.successful = False
+ 
++    @utils.log_time
++    def compare_playstates(self, kinds):
++        """
++        PlexUX: compares all playstates in one go, see playstates.py. Returns
++        the kinds that are left for processing_loop_playstates()
++        """
++        left = []
++        for kind in kinds:
++            if not playstates.possible(kind[0]):
++                left.append(kind)
++                continue
++            for section in (x for x in app.SYNC.sections
++                            if x.section_type == kind[1] and x.sync_to_kodi):
++                if self.should_cancel():
++                    return left
++                try:
++                    self.compare_section(
++                        sections.get_sync_section(section, plex_type=kind[0]))
++                except Exception as err:
++                    LOG.warning('Could not compare %s: %r', section, err)
++                    left.append(kind)
++                    break
++        return left
++
++    def compare_section(self, section):
++        # Neither the DBs nor other add-ons have to wait for this
++        rows = playstates.download(section.section_id, section.plex_type,
++                                   self.should_cancel)
++        if self.should_cancel():
++            return
++        with section.context(self.current_time) as context:
++            plexcursor = context.plexcursor
++            changed, unknown, gone = playstates.compare(
++                rows, section.plex_type, section.section_id, plexcursor,
++                context.kodicursor)
++            for row in changed:
++                context.update_userdata(playstates.as_xml(row, section.plex_type),
++                                        section.plex_type)
++            for row in unknown:
++                if self.should_cancel():
++                    return
++                if not context.update_userdata(
++                        playstates.as_xml(row, section.plex_type),
++                        section.plex_type):
++                    # Somehow did not sync this item yet
++                    context.add_update(PF.GetPlexMetadata(row[0])[0],
++                                       section_name=section.name,
++                                       section_id=section.section_id)
++                context.plexdb.update_last_sync(int(row[0]),
++                                                section.plex_type,
++                                                self.current_time)
++            playstates.mark_synced(plexcursor, section.plex_type,
++                                   section.section_id, gone, self.current_time)
++        LOG.info('%s %s: %s items, %s changed, %s unknown, %s gone',
++                 section.name, section.plex_type, len(rows), len(changed),
++                 len(unknown), len(gone))
++
+     def threaded_get_generators(self, kinds, section_queue, items):
+         """
+         Getting iterators is costly, so let's do it in a dedicated thread
+@@ -259,12 +316,16 @@ class FullSync(common.LibrarySyncMixin, bg.KillableThread):
+             # Close the progress indicator dialog
+             self.dialog.close()
+             self.dialog = None
+-        bg.FunctionAsTask(self.threaded_get_generators,
+-                          None,
+-                          kinds,
+-                          section_queue,
+-                          items='all').start()
+-        self.processing_loop_playstates(section_queue)
++        left = self.compare_playstates(kinds)
++        if self.should_cancel():
++            return
++        if left:
++            bg.FunctionAsTask(self.threaded_get_generators,
++                              None,
++                              left,
++                              section_queue,
++                              items='all').start()
++            self.processing_loop_playstates(section_queue)
+         if self.should_cancel() or not self.successful:
+             return
+ 
+diff --git a/resources/lib/library_sync/playstates.py b/resources/lib/library_sync/playstates.py
+new file mode 100644
+index 00000000..4a3ebc87
+--- /dev/null
++++ b/resources/lib/library_sync/playstates.py
+@@ -0,0 +1,189 @@
++#!/usr/bin/env python
++# -*- coding: utf-8 -*-
++"""
++PlexUX: compares the playstates of an entire Plex library with the Kodi DB in
++one go and only touches what differs.
++
++The PMS is asked for the few values we need. resources/bin/<machine>/plexux-list
++does this outside of Kodi's Python, without it we use PKC's own downloader.
++"""
++import os
++import subprocess
++from logging import getLogger
++from urllib.parse import urlencode
++
++from .. import app, clientinfo, plex_functions as PF, timing, utils
++from .. import variables as v
++
++LOG = getLogger('PLEX.sync.playstates')
++
++FIELDS = ('ratingKey', 'viewCount', 'viewOffset', 'lastViewedAt', 'userRating',
++          'duration')
++# The PMS answers with a quarter of the data without these
++SMALL = {
++    'excludeElements': 'Media,Genre,Country,Director,Writer,Role,Producer,'
++                       'Collection,Label,Guid,Image,UltraBlurColors',
++    'excludeFields': 'summary,tagline,title,titleSort,originalTitle,slug,'
++                     'parentTitle,grandparentTitle,key,guid,parentKey,'
++                     'parentGuid,parentRatingKey,parentSlug,grandparentKey,'
++                     'grandparentGuid,grandparentRatingKey,grandparentSlug,'
++                     'thumb,art,theme,parentThumb,grandparentThumb,'
++                     'grandparentArt,grandparentTheme,originallyAvailableAt,'
++                     'contentRating,studio,index,parentIndex,addedAt,updatedAt,'
++                     'year,parentYear,chapterSource,type,rating,ratingImage,'
++                     'audienceRating,audienceRatingImage,skipCount,leafCount,'
++                     'viewedLeafCount,childCount,primaryExtraKey'
++}
++# plex_type: (columns of the Plex DB with the Kodi file ids, Kodi table, its id)
++TABLES = {
++    v.PLEX_TYPE_MOVIE: ('kodi_fileid, NULL', 'movie', 'idMovie'),
++    v.PLEX_TYPE_SHOW: ('NULL, NULL', 'tvshow', 'idShow'),
++    v.PLEX_TYPE_SEASON: ('NULL, NULL', 'seasons', 'idSeason'),
++    v.PLEX_TYPE_EPISODE: ('kodi_fileid, kodi_fileid_2', 'episode', 'idEpisode')
++}
++PROGRAM = os.path.join(v.ADDON_PATH, 'resources', 'bin', os.uname().machine
++                       if hasattr(os, 'uname') else '', 'plexux-list')
++
++
++def possible(plex_type):
++    """
++    The number of file versions as rating needs the entire metadata
++    """
++    return plex_type in TABLES and not app.SYNC.indicate_media_versions
++
++
++def _ask_program(section_id, plex_type, should_cancel):
++    """
++    Returns the rows or None if we need to do this ourselves
++    """
++    server = app.CONN.server or ''
++    if not server.startswith('http://') or not os.access(PROGRAM, os.X_OK):
++        return
++    args = {'checkFiles': 0, 'skipRefresh': 1, 'excludeAllLeaves': 1,
++            'sort': 'id', **SMALL}
++    if plex_type == v.PLEX_TYPE_EPISODE:
++        path = 'allLeaves'
++    else:
++        path = 'all'
++        args['type'] = v.PLEX_TYPE_NUMBER_FROM_PLEX_TYPE[plex_type]
++    headers = clientinfo.getXArgsDeviceInfo({'Accept': 'application/xml'})
++    question = '\n'.join(
++        [server[len('http://'):],
++         '/library/sections/%s/%s?%s' % (section_id, path, urlencode(args))]
++        + ['%s: %s' % x for x in headers.items()])
++    process = subprocess.Popen([PROGRAM], stdin=subprocess.PIPE,
++                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
++    question = question.encode('utf-8')
++    while True:
++        try:
++            answer, error = process.communicate(question, timeout=0.25)
++            break
++        except subprocess.TimeoutExpired:
++            question = None
++            if should_cancel():
++                process.kill()
++                process.communicate()
++                return []
++    if process.returncode:
++        LOG.warning('plexux-list: %s', error.decode('utf-8', 'replace')[:200])
++        return
++    return [line.split('\t') for line in answer.decode('ascii').splitlines()]
++
++
++def download(section_id, plex_type, should_cancel):
++    """
++    Returns a list of the FIELDS [str, '' if missing] for every item. Raises
++    RuntimeError if we did not get them all.
++    """
++    rows = _ask_program(section_id, plex_type, should_cancel)
++    if rows is None:
++        iterator = PF.get_section_iterator(section_id, plex_type=plex_type,
++                                           args=dict(SMALL))
++        rows = [[xml.get(field, '') for field in FIELDS] for xml in iterator]
++        if len(rows) != iterator.total and not should_cancel():
++            raise RuntimeError('Got %s of %s items' % (len(rows), iterator.total))
++    return rows
++
++
++def _expected(row):
++    """
++    What PKC writes to the Kodi DB for this row, see update_userdata():
++        (playcount, last played), (resume point, total time) or None, rating
++    """
++    _, count, offset, viewed, rating, duration = row
++    seconds = float(offset or 0) * v.PLEX_TO_KODI_TIMEFACTOR
++    return ((int(count or 0) or None,
++             timing.plex_date_to_kodi(int(viewed)) if viewed else None),
++            (seconds, int(float(duration or 0) * v.PLEX_TO_KODI_TIMEFACTOR))
++            if seconds else None,
++            utils.cast(int, rating or None) or 0)
++
++
++def _same_resume(one, two):
++    if one is None or two is None:
++        return one is two
++    return abs(one[0] - two[0]) < 0.01 and int(one[1] or 0) == int(two[1] or 0)
++
++
++def compare(rows, plex_type, section_id, plexcursor, kodicursor):
++    """
++    Returns the tuple
++        changed   rows that differ from the Kodi DB
++        unknown   rows that this section does not have in the Plex DB
++        gone      set of plex_ids of this section that the PMS did not list
++    """
++    files, table, identifier = TABLES[plex_type]
++    known = {x[0]: x[1:] for x in plexcursor.execute(
++        'SELECT plex_id, kodi_id, %s FROM %s WHERE section_id = ?'
++        % (files, plex_type), (section_id, ))}
++    ratings = dict(kodicursor.execute(
++        'SELECT %s, userrating FROM %s WHERE userrating > 0'
++        % (identifier, table)))
++    played, resume = {}, {}
++    if plex_type in (v.PLEX_TYPE_MOVIE, v.PLEX_TYPE_EPISODE):
++        played = {x[0]: (x[1] or None, x[2]) for x in kodicursor.execute(
++            'SELECT idFile, playCount, lastPlayed FROM files '
++            'WHERE playCount > 0 OR lastPlayed IS NOT NULL')}
++        resume = {x[0]: x[1:] for x in kodicursor.execute(
++            'SELECT idFile, timeInSeconds, totalTimeInSeconds FROM bookmark '
++            'WHERE type = 1')}
++    changed, unknown = [], []
++    for row in rows:
++        item = known.pop(int(row[0]), None)
++        if item is None:
++            unknown.append(row)
++            continue
++        kodi_id, *file_ids = item
++        exp_played, exp_resume, exp_rating = _expected(row)
++        if ratings.get(kodi_id, 0) != exp_rating or any(
++                played.get(x, (None, None)) != exp_played or
++                not _same_resume(resume.get(x), exp_resume)
++                for x in file_ids if x is not None):
++            changed.append(row)
++    return changed, unknown, set(known)
++
++
++def as_xml(row, plex_type):
++    """
++    The row as if it came from PKC's own download
++    """
++    xml = utils.undefused_etree.Element(
++        'Video' if plex_type in (v.PLEX_TYPE_MOVIE, v.PLEX_TYPE_EPISODE)
++        else 'Directory', {k: x for k, x in zip(FIELDS, row) if x})
++    xml.set('type', plex_type)
++    return xml
++
++
++def mark_synced(plexcursor, plex_type, section_id, gone, current_time):
++    """
++    Items without the current time are deleted at the end of the sync. gone
++    keep their old one - or the current one if they moved to another section
++    that we have been through already
++    """
++    before = [(x, plexcursor.execute(
++        'SELECT last_sync FROM %s WHERE plex_id = ?' % plex_type,
++        (x, )).fetchone()[0]) for x in gone]
++    plexcursor.execute('UPDATE %s SET last_sync = ? WHERE section_id = ?'
++                       % plex_type, (current_time, section_id))
++    plexcursor.executemany('UPDATE %s SET last_sync = ? WHERE plex_id = ?'
++                           % plex_type, [(t, x) for x, t in before])

@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nick2000713 <81333562+nick2000713@users.noreply.github.com>
+Date: Thu, 24 Sep 2026 10:48:06 +0200
+Subject: [PATCH] Fix addStreamInfo for widget items with multiple streams
+
+---
+ resources/lib/transfer.py | 13 ++++++++++---
+ 1 file changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/resources/lib/transfer.py b/resources/lib/transfer.py
+index 783a0720..986b70af 100644
+--- a/resources/lib/transfer.py
++++ b/resources/lib/transfer.py
+@@ -152,9 +152,16 @@ def convert_pkc_to_listitem(pkc_listitem):
+     if data['info']:
+         listitem.setInfo(**data['info'])
+     for stream in data['stream_info']:
+-        # Kodi documentation up to date? CAREFUL as type= seems to be cType=
+-        # and values= seems to be dictionary=
+-        listitem.addStreamInfo(**stream)
++        # Kodi's JSON-RPC streamdetails hold a list of dicts per type (one per
++        # audio/subtitle track), and Kodi 22 only accepts string values here
++        values = stream['dictionary']
++        for entry in values if isinstance(values, list) else [values]:
++            if not isinstance(entry, dict):
++                continue
++            listitem.addStreamInfo(
++                cType=stream['cType'],
++                dictionary={str(k): str(v) for k, v in entry.items()
++                            if v is not None})
+     if data['art']:
+         listitem.setArt(data['art'])
+     for key, value in data['property'].items():

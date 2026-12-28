@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Sun, 27 Dec 2026 15:24:28 +0100
+Subject: [PATCH] Work together with PlexUX
+
+Only active while script.plexux.helper runs: it offers markers itself, plays a clip to switch the refresh rate, keeps
+pages open behind a video and lets the user choose a version on its own page.
+---
+ resources/lib/kodimonitor.py       | 7 ++++++-
+ resources/lib/plex_api/media.py    | 5 +++++
+ resources/lib/skip_plex_markers.py | 5 +++++
+ 3 files changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/resources/lib/kodimonitor.py b/resources/lib/kodimonitor.py
+index cef1703d..2deedc81 100644
+--- a/resources/lib/kodimonitor.py
++++ b/resources/lib/kodimonitor.py
+@@ -63,6 +63,8 @@ class KodiMonitor(xbmc.Monitor):
+         if data:
+             data = loads(data)
+             LOG.debug("Method: %s Data: %s", method, data)
++        if method.startswith(('Player.', 'Playlist.')) and 'plexux_rate_' in str(data):
++            return
+ 
+         if method == "Player.OnPlay":
+             with app.APP.lock_playqueues:
+@@ -471,7 +473,10 @@ def _record_playstate(status, ended):
+                               totaltime,
+                               playcount,
+                               last_played)
+-    if reload_skin:
++    if reload_skin and xbmc.getInfoLabel('Window(Home).Property(plexux_pages)'):
++        xbmc.executebuiltin('SetProperty(plexux_reload_skin,1,home)')
++        xbmc.executebuiltin('Container.Refresh')
++    elif reload_skin:
+         xbmc.executebuiltin('ReloadSkin()')
+     else:
+         xbmc.executebuiltin('Container.Refresh')
+diff --git a/resources/lib/plex_api/media.py b/resources/lib/plex_api/media.py
+index 49c22502..36e2ff62 100644
+--- a/resources/lib/plex_api/media.py
++++ b/resources/lib/plex_api/media.py
+@@ -253,6 +253,11 @@ class Media(object):
+         count = 0
+         for entry in self.xml.iterfind('./Media'):
+             count += 1
++        import xbmcgui
++        chosen = xbmcgui.Window(10000).getProperty('plexux_version').split(':')
++        if len(chosen) == 2 and chosen[0] == str(self.plex_id) and int(chosen[1]) < count:
++            self.mediastream = int(chosen[1])
++            return self.mediastream
+         if (count > 1 and (
+                 (self.plex_type != v.PLEX_TYPE_CLIP and
+                  utils.settings('firstVideoStream') == 'false')
+diff --git a/resources/lib/skip_plex_markers.py b/resources/lib/skip_plex_markers.py
+index afeeb801..dce7e472 100644
+--- a/resources/lib/skip_plex_markers.py
++++ b/resources/lib/skip_plex_markers.py
+@@ -38,6 +38,11 @@ def skip_markers(markers, markers_hidden):
+     except RuntimeError:
+         # XBMC is not playing any media file yet
+         return
++    if xbmc.getInfoLabel('Window(Home).Property(plexux_markers)'):
++        if app.APP.skip_markers_dialog is not None:
++            app.APP.skip_markers_dialog.close()
++            app.APP.skip_markers_dialog = None
++        return
+     within_marker = None
+     marker_definition = None
+     for start, end, typus, _ in markers:

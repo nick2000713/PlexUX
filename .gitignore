@@ -1,0 +1,5 @@
+__pycache__/
+/dist/
+/upstream/
+target/
+special:/

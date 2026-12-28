@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Sun, 27 Dec 2026 15:24:28 +0100
+Subject: [PATCH] Smaller queues in the full sync
+
+Boxes with 4 GB ran out of memory.
+---
+ resources/lib/library_sync/full_sync.py | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/resources/lib/library_sync/full_sync.py b/resources/lib/library_sync/full_sync.py
+index 08436472..77307a08 100644
+--- a/resources/lib/library_sync/full_sync.py
++++ b/resources/lib/library_sync/full_sync.py
+@@ -18,12 +18,12 @@ if common.PLAYLIST_SYNC_ENABLED:
+ 
+ LOG = getLogger('PLEX.sync.full_sync')
+ DELETION_BATCH_SIZE = 250
+-PLAYSTATE_BATCH_SIZE = 5000
++PLAYSTATE_BATCH_SIZE = 500
+ 
+ # Max. number of plex_ids held in memory for later processing
+-BACKLOG_QUEUE_SIZE = 10000
++BACKLOG_QUEUE_SIZE = 1000
+ # Max number of xmls held in memory
+-XML_QUEUE_SIZE = 500
++XML_QUEUE_SIZE = 50
+ # Safety margin to filter PMS items - how many seconds to look into the past?
+ UPDATED_AT_SAFETY = 60 * 5
+ LAST_VIEWED_AT_SAFETY = 60 * 5

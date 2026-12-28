@@ -1,0 +1,20 @@
+{
+    "plugin.video.plexkodiconnect": {
+        "source": "https://github.com/croneter/PlexKodiConnect.git",
+        "folder": "pkc-git",
+        "commit": "aab8dbf3945e194b6bb4122f188f4ac2cfe8aaec",
+        "version": "3.12.6"
+    },
+    "plugin.video.plexkodiconnect.movies": {
+        "source": "https://github.com/croneter/plugin.video.plexkodiconnect.movies.git",
+        "folder": "pkc-movies-git",
+        "commit": "f119ef1601f5d7fb4a899362374eac1f99b01be6",
+        "version": "3.0.2"
+    },
+    "plugin.video.plexkodiconnect.tvshows": {
+        "source": "https://github.com/croneter/plugin.video.plexkodiconnect.tvshows.git",
+        "folder": "pkc-tvshows-git",
+        "commit": "65c857e4e667fb3fbae2a083fa3d099f93a9caa7",
+        "version": "3.0.2"
+    }
+}

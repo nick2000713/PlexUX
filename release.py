@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Packs what other people install into dist/release: the skin, the add-on and PlexKodiConnect as zip files for Kodi.
+
+    python3 native/build.py && python3 pkc/build.py && python3 -m unittest discover -s script.plexux.helper/tests && python3 release.py
+
+Stops when something private is in a package (names, addresses, tokens). Nothing is uploaded.
+"""
+import getpass
+import io
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import zipfile
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(ROOT, 'dist', 'release')
+HELPER = 'script.plexux.helper'
+PKC = [f'plugin.video.plexkodiconnect{x}' for x in ('', '.movies', '.tvshows')]
+NOT_SHIPPED = ('tests', '__pycache__', 'special:')
+# /home/<name>, but not Kodi's special://home/ or Plex's /hubs/home/
+PRIVATE = [rb'(?<![/\w])/home/[a-z]', rb'10[.]10[.]\d+[.]\d+', rb'192[.]168[.]\d+[.]\d+', rb'X-Plex-Token=[A-Za-z0-9_-]{8,}',
+           rb'[A-Za-z0-9._+-]+@(?:gmail|gmx|outlook|proton|bluewin|icloud|hotmail)[.]']
+
+
+def words():
+    """This person's own names, asked from the machine so that they stand in no file."""
+    found = {getpass.getuser(), pwd.getpwuid(os.getuid()).pw_gecos.split(',')[0]}
+    for key in ('user.name', 'user.email'):
+        for scope in ('--global', '--local'):
+            value = subprocess.run(['git', 'config', scope, key], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+            if 'noreply' in value:
+                continue
+            found.add(value)
+            if '@' in value:
+                found.update(re.split(r'[^A-Za-z]+', value.split('@')[0].split('+')[0]))
+    extra = os.path.join(ROOT, '.private-words')         # one per line, not in git
+    if os.path.exists(extra):
+        with open(extra, encoding='utf-8') as f:
+            found.update(f.read().split())
+    # who wrote a public pull request under a name has published it already
+    authors = set()
+    for where, _, files in os.walk(os.path.join(ROOT, 'pkc', 'patches')):
+        for file in files:
+            with open(os.path.join(where, file), encoding='utf-8') as f:
+                authors.update(re.findall(r'^From: ([^<\n]+) <([^>\n]+)>', f.read(), re.M))
+    return [re.escape(w.encode()) for w in found - {x for a in authors for x in a} if len(w) > 3]
+
+
+def private():
+    return re.compile(b'|'.join(PRIVATE + words()), re.I)
+
+
+def originals(name):
+    """The files of PlexKodiConnect as croneter published them: what stands in there is public."""
+    with open(os.path.join(ROOT, 'pkc', 'upstream.json'), encoding='utf-8') as f:
+        info = json.load(f)[name]
+    data = subprocess.run(['git', '-C', os.path.join(ROOT, 'upstream', info['folder']), 'archive', info['commit']], check=True,
+                          stdout=subprocess.PIPE).stdout
+    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+        return {m.name: tar.extractfile(m).read() for m in tar if m.isfile()}
+
+
+def pack(folder, skip=(), public=None):
+    name = os.path.basename(folder)
+    with open(os.path.join(folder, 'addon.xml'), encoding='utf-8') as f:
+        version = re.search(r'<addon[^>]*?\sversion="([^"]+)"', f.read(), re.S)[1]
+    secret = private()
+    problems, path = [], os.path.join(OUT, f'{name}-{version}.zip')
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for where, folders, files in os.walk(folder):
+            folders[:] = sorted(d for d in folders if d not in skip)
+            for file in sorted(files):
+                if skip and where == folder and file.startswith('build_'):
+                    continue
+                full = os.path.join(where, file)
+                with open(full, 'rb') as f:
+                    data = f.read()
+                before = (public or {}).get(os.path.relpath(full, folder), b'')
+                hit = next((h for h in secret.finditer(data) if h[0] not in before), None)
+                if hit:
+                    problems.append(f'{os.path.relpath(full, folder)}: {hit[0][:12]!r}...')
+                z.write(full, os.path.relpath(full, os.path.dirname(folder)))
+    print(f'{os.path.relpath(path, ROOT)}  {os.path.getsize(path) / 1e6:.1f} MB')
+    return problems
+
+
+if __name__ == '__main__':
+    subprocess.run([sys.executable, os.path.join(ROOT, 'skin', 'build.py')], check=True, stdout=subprocess.DEVNULL)
+    shutil.rmtree(OUT, ignore_errors=True)
+    os.makedirs(OUT)
+    bad = pack(os.path.join(ROOT, HELPER), NOT_SHIPPED)
+    bad += pack(os.path.join(ROOT, 'dist', 'skin.plexux'))
+    for name in PKC:
+        bad += pack(os.path.join(ROOT, 'dist', name), public=originals(name))
+    if bad:
+        shutil.rmtree(OUT)
+        sys.exit('private data, no package made:\n' + '\n'.join(bad))
+    print('no private data found')

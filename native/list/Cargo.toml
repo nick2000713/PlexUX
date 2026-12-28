@@ -1,0 +1,15 @@
+[package]
+name = "plexux-list"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Watched state of a whole Plex library in one go, for PlexKodiConnect"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
