@@ -1,7 +1,7 @@
-# PlexKodiConnect for PlexUX
+# PlexKConnect, our fork of PlexKodiConnect
 
 `dist/plugin.video.plexkodiconnect*` = original at the commit in `upstream.json` + `patches/<add-on>/*.patch` + `plexux-list` (Rust, `native/list`).
-The same state is the branch `main` of the fork, https://github.com/nick2000713/PlexKodiConnect: one commit for each patch. Its
+The same state is the branch `main` of the fork, https://github.com/nick2000713/PlexKConnect: one commit for each patch. Its
 other branches are the original's and those of our open pull requests, leave them alone.
 Licence: GPL-2.0, like the original. The names in the patches are those of the people who wrote them.
 

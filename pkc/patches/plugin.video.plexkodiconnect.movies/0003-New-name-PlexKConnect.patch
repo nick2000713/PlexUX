@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nick2000713 <81333562+nick2000713@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 18:09:24 +0100
+Subject: [PATCH] New name: PlexKConnect
+
+---
+ addon.xml | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/addon.xml b/addon.xml
+index bf0c60b..ddfda37 100644
+--- a/addon.xml
++++ b/addon.xml
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+-<addon id="plugin.video.plexkodiconnect.movies" name="PlexKodiConnect Helper Movies" version="3.0.2+plexux.1" provider-name="croneter, PlexUX">
++<addon id="plugin.video.plexkodiconnect.movies" name="PlexKConnect Helper Movies" version="3.0.2+plexux.2" provider-name="croneter, nick2000713">
+     <requires>
+         <import addon="xbmc.python" version="3.0.0"/>
+     </requires>
+@@ -10,12 +10,12 @@
+         <!-- see e.g. https://github.com/xbmc/xbmc/pull/14136 -->
+         <reuselanguageinvoker>false</reuselanguageinvoker>
+         <summary lang="en">PKC Dependency Add-On</summary>
+-        <description lang="en">PlexKodiConnect add-on for movies</description>
++        <description lang="en">PlexKConnect add-on for movies</description>
+         <platform>all</platform>
+         <language>en</language>
+         <license>GNU GENERAL PUBLIC LICENSE. Version 2, June 1991</license>
+         <forum></forum>
+-        <website>https://github.com/croneter/PlexKodiConnect</website>
++        <website>https://github.com/nick2000713/PlexKConnect</website>
+         <source></source>
+         <news>version 3.0.2
+ - Use addon.xml `reuselanguageinvoker` to turn add-on snappier

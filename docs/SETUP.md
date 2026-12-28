@@ -6,7 +6,7 @@ For people and AI agents who set up the menu in files instead of Kodi's windows.
 ## Rules
 
 - Stop Kodi (`systemctl stop kodi`) before you change the files of a running installation, and start it afterwards.
-- Never write into Kodi's or PlexKodiConnect's databases. PlexKodiConnect fills them.
+- Never write into Kodi's or PlexKConnect's databases. PlexKConnect fills them.
 - Signing in to Plex is up to the person: a code on the TV, entered at plex.tv/link. The token then stands in
   `userdata/addon_data/plugin.video.plexkodiconnect/settings.xml`. Don't print or copy that file.
 

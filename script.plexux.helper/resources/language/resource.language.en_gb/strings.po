@@ -560,7 +560,7 @@ msgid "No subtitles"
 msgstr ""
 
 msgctxt "#32270"
-msgid "Set up PlexUX now? Kodi gets the PlexUX interface and PlexKodiConnect (about 200 MB). Then you sign in to Plex and choose your libraries."
+msgid "Set up PlexUX now? Kodi gets the PlexUX interface and PlexKConnect (about 200 MB). Then you sign in to Plex and choose your libraries."
 msgstr ""
 
 msgctxt "#32271"
@@ -604,5 +604,5 @@ msgid "Still being read"
 msgstr ""
 
 msgctxt "#32281"
-msgid "PlexKodiConnect is reading this library from Plex. Its titles appear here by themselves."
+msgid "PlexKConnect is reading this library from Plex. Its titles appear here by themselves."
 msgstr ""

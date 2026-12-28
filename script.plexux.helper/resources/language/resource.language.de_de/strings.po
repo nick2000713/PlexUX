@@ -560,8 +560,8 @@ msgid "No subtitles"
 msgstr "Keine Untertitel"
 
 msgctxt "#32270"
-msgid "Set up PlexUX now? Kodi gets the PlexUX interface and PlexKodiConnect (about 200 MB). Then you sign in to Plex and choose your libraries."
-msgstr "PlexUX jetzt einrichten? Kodi bekommt die Oberfläche von PlexUX und PlexKodiConnect (etwa 200 MB). Danach meldest du dich bei Plex an und wählst deine Mediatheken."
+msgid "Set up PlexUX now? Kodi gets the PlexUX interface and PlexKConnect (about 200 MB). Then you sign in to Plex and choose your libraries."
+msgstr "PlexUX jetzt einrichten? Kodi bekommt die Oberfläche von PlexUX und PlexKConnect (etwa 200 MB). Danach meldest du dich bei Plex an und wählst deine Mediatheken."
 
 msgctxt "#32271"
 msgid "Kodi could not install everything. Check the internet connection, then open PlexUX under Program add-ons to try again."
@@ -604,5 +604,5 @@ msgid "Still being read"
 msgstr "Wird noch eingelesen"
 
 msgctxt "#32281"
-msgid "PlexKodiConnect is reading this library from Plex. Its titles appear here by themselves."
-msgstr "PlexKodiConnect liest diese Mediathek gerade von Plex ein. Die Titel erscheinen hier von selbst."
+msgid "PlexKConnect is reading this library from Plex. Its titles appear here by themselves."
+msgstr "PlexKConnect liest diese Mediathek gerade von Plex ein. Die Titel erscheinen hier von selbst."

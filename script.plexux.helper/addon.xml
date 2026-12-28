@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="script.plexux.helper" name="PlexUX" version="0.8.0" provider-name="PlexUX">
+<addon id="script.plexux.helper" name="PlexUX" version="0.8.1" provider-name="PlexUX">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
     </requires>
@@ -13,8 +13,8 @@
     <extension point="xbmc.addon.metadata">
         <summary lang="en_GB">Plex-like pages, search and playback for the PlexUX skin</summary>
         <summary lang="de_DE">Seiten, Suche und Wiedergabe wie bei Plex für den PlexUX-Skin</summary>
-        <description lang="en_GB">Detail pages, library, search, home rows and playback controls of the PlexUX skin. Works with a Plex server through PlexKodiConnect. Not affiliated with Plex or Kodi.</description>
-        <description lang="de_DE">Detailseiten, Mediathek, Suche, Startzeilen und Wiedergabe-Steuerung des PlexUX-Skins. Arbeitet über PlexKodiConnect mit einem Plex-Server. Kein offizielles Produkt von Plex oder Kodi.</description>
+        <description lang="en_GB">Detail pages, library, search, home rows and playback controls of the PlexUX skin. Works with a Plex server through PlexKConnect. Not affiliated with Plex or Kodi.</description>
+        <description lang="de_DE">Detailseiten, Mediathek, Suche, Startzeilen und Wiedergabe-Steuerung des PlexUX-Skins. Arbeitet über PlexKConnect mit einem Plex-Server. Kein offizielles Produkt von Plex oder Kodi.</description>
         <platform>all</platform>
         <license>GPL-3.0-or-later</license>
         <assets>

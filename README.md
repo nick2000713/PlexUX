@@ -132,7 +132,7 @@ your way from there. We spent a lot of time on details like this one, because th
 | OK on a show | Kodi's lists | its page: seasons, episodes, where you left off |
 | Libraries | Kodi nodes | Plex's tabs, filters, sorting, collections, categories |
 | Between two pages | a new window with a new picture | the picture stays, the rest dissolves |
-| Play | Kodi starts a Python twice for each video | PlexUX tells PlexKodiConnect directly |
+| Play | Kodi starts a Python twice for each video | PlexUX tells PlexKConnect directly |
 | Watched states | all of them written again with every sync | only what has changed |
 | Settings | spread over several add-ons | in one place, with the way to the others |
 | Theme updates | change your set-up whenever they come | pinned, tested, then taken over |
@@ -149,7 +149,7 @@ You need no SSH, only the remote, and a phone or computer for the sign-in:
 2. **Settings › File manager › Add source**: `https://nick2000713.github.io/PlexUX/`, call it PlexUX.
 3. **Settings › Add-ons › Install from zip file › PlexUX**: take the file that is there. Kodi now knows PlexUX and its updates.
 4. **Install from repository › PlexUX Repository › Program add-ons › PlexUX › Install**.
-5. PlexUX asks once whether to set itself up. Say yes. It fetches the interface and PlexKodiConnect and switches over by
+5. PlexUX asks once whether to set itself up. Say yes. It fetches the interface and PlexKConnect and switches over by
    itself, that takes about a minute.
 6. Sign in with the code at [plex.tv/link](https://plex.tv/link). Kodi restarts, and you choose your libraries.
 
@@ -162,8 +162,8 @@ thousands of episodes take longer. You can use everything meanwhile. The number 
 pages fill up by themselves. Libraries Plex has no information about, like home videos, are switched off in the list; tick them if
 you want them.
 
-**Make a backup first if this Kodi is not new.** PlexKodiConnect empties Kodi's own video library when it is set up (your files
-are not touched), and an installed PlexKodiConnect is replaced by the version of PlexUX.
+**Make a backup first if this Kodi is not new.** PlexKConnect empties Kodi's own video library when it is set up (your files
+are not touched), and an installed PlexKodiConnect is replaced by PlexKConnect, our fork of it.
 
 ### Make it yours
 
@@ -203,7 +203,7 @@ You need Python 3, git and Rust.
 ```sh
 rustup target add aarch64-unknown-linux-musl
 python3 native/build.py      # the Rust programs
-python3 pkc/build.py         # PlexKodiConnect with our patches
+python3 pkc/build.py         # PlexKConnect: PlexKodiConnect with our patches
 python3 release.py           # the skin, then the zip files in dist/release and the repository in dist/pages
 ```
 
@@ -224,7 +224,7 @@ python3 pkc/tests/test_texts.py
 |---|---|
 | `skin/` | `skin.plexux`: patches for a pinned version of [Arctic Fuse 3](https://github.com/jurialmunkey/skin.arctic.fuse.3) |
 | `script.plexux.helper/` | pages, search, home rows, playback controls |
-| `pkc/` | patches for a pinned version of [PlexKodiConnect](https://github.com/croneter/PlexKodiConnect), the same as in [my fork of it](https://github.com/nick2000713/PlexKodiConnect) |
+| `pkc/` | patches for a pinned version of [PlexKodiConnect](https://github.com/croneter/PlexKodiConnect), the same as in my fork [PlexKConnect](https://github.com/nick2000713/PlexKConnect) |
 | `native/` | the Rust programs |
 
 The originals are not in here. The build fetches them at the pinned version and applies the patches; a patch that no longer
@@ -232,7 +232,7 @@ fits stops it. How new versions are taken over: `skin/UPDATE.md`, `pkc/UPDATE.md
 
 ## What about Jellyfin?
 
-Possible, but I need help: I have no Jellyfin myself. PlexKodiConnect is an add-on of its own underneath PlexUX and fills
+Possible, but I need help: I have no Jellyfin myself. PlexKConnect is an add-on of its own underneath PlexUX and fills
 Kodi's library. Something that does the same for Jellyfin could take its place, and the parts of PlexUX that ask the Plex server
 directly (search order, collections, categories, markers, ratings) would have to learn Jellyfin's answers. If you want to build
 that, a pull request is very welcome. Open an issue first and I'll show you where things are.

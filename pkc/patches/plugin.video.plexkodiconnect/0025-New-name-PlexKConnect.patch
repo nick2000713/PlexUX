@@ -1,0 +1,1379 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nick2000713 <81333562+nick2000713@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 18:09:11 +0100
+Subject: [PATCH] New name: PlexKConnect
+
+The id plugin.video.plexkodiconnect stays: settings, the sign-in and the entries in Kodi's database hang on it.
+---
+ .github/ISSUE_TEMPLATE/bug_report.md          |  2 +-
+ README.md                                     | 36 +++++++++++++------
+ addon.xml                                     | 16 ++++++---
+ changelog.txt                                 |  6 ++++
+ .../resource.language.cs_CZ/strings.po        | 14 ++++----
+ .../resource.language.da_DK/strings.po        | 14 ++++----
+ .../resource.language.de_DE/strings.po        | 16 ++++-----
+ .../resource.language.el_GR/strings.po        | 10 +++---
+ .../resource.language.en_gb/strings.po        |  8 ++---
+ .../resource.language.es_AR/strings.po        | 14 ++++----
+ .../resource.language.es_ES/strings.po        | 14 ++++----
+ .../resource.language.es_MX/strings.po        | 14 ++++----
+ .../resource.language.fr_CA/strings.po        | 16 ++++-----
+ .../resource.language.fr_FR/strings.po        | 16 ++++-----
+ .../resource.language.hu_HU/strings.po        | 14 ++++----
+ .../resource.language.it_IT/strings.po        | 14 ++++----
+ .../resource.language.ko_KR/strings.po        | 14 ++++----
+ .../resource.language.lt_LT/strings.po        | 14 ++++----
+ .../resource.language.lv_LV/strings.po        | 12 +++----
+ .../resource.language.nl_NL/strings.po        | 14 ++++----
+ .../resource.language.no_NO/strings.po        | 14 ++++----
+ .../resource.language.pl_PL/strings.po        | 10 +++---
+ .../resource.language.pt_BR/strings.po        | 12 +++----
+ .../resource.language.pt_PT/strings.po        | 12 +++----
+ .../resource.language.ru_RU/strings.po        | 14 ++++----
+ .../resource.language.sv_SE/strings.po        | 14 ++++----
+ .../resource.language.uk_UA/strings.po        | 14 ++++----
+ .../resource.language.zh_CN/strings.po        | 12 +++----
+ .../resource.language.zh_TW/strings.po        | 12 +++----
+ resources/lib/initialsetup.py                 |  2 +-
+ 30 files changed, 210 insertions(+), 184 deletions(-)
+
+diff --git a/.github/ISSUE_TEMPLATE/bug_report.md b/.github/ISSUE_TEMPLATE/bug_report.md
+index 3219069b..d05e7a5c 100644
+--- a/.github/ISSUE_TEMPLATE/bug_report.md
++++ b/.github/ISSUE_TEMPLATE/bug_report.md
+@@ -11,7 +11,7 @@ assignees: ''
+ * I did try to restart Kodi :-)
+ * I checked the [PKC Frequently Asked Questions on the PKC wiki](https://github.com/croneter/PlexKodiConnect/wiki/faq)
+ * I did try to reset the Kodi database by going to `PKC Settings -> Advanced -> "Reset the database and optionally reset PlexKodiConnect"` and then hitting YES, NO
+-* I did check the [existing issues of this fork](https://github.com/nick2000713/PlexKodiConnect/issues)
++* I did check the [existing issues of this fork](https://github.com/nick2000713/PlexKConnect/issues)
+ 
+ ## Describe the bug
+ A clear and concise description of what the bug is.
+diff --git a/README.md b/README.md
+index 1dc7ac04..d7cc5202 100644
+--- a/README.md
++++ b/README.md
+@@ -1,9 +1,9 @@
+-# PlexKodiConnect, a fork that goes on
++# PlexKConnect
+ 
+-This is a fork of [PlexKodiConnect by croneter](https://github.com/croneter/PlexKodiConnect), maintained by
+-[nick2000713](https://github.com/nick2000713). The original has had no new commit since April 2026, and I use this add-on every
+-day. So I keep it running here: Kodi 22, bug fixes, speed. Thank you croneter, and everybody who worked on it, for all the years
+-before.
++**Your Plex library in Kodi.** A maintained fork of [PlexKodiConnect by croneter](https://github.com/croneter/PlexKodiConnect).
++
++The original has had no new commit since April 2026, and I use this add-on every day. So I keep it running here: Kodi 22, bug
++fixes, speed. Thank you croneter, and everybody who worked on it, for all the years before.
+ 
+ **What is different from 3.12.6**
+ 
+@@ -18,16 +18,30 @@ before.
+ 
+ All of it is in the commits on the branch `main`, one for each change. `python3-beta` is the original, unchanged.
+ 
+-**Where to get it**
++**Install it**
++
++It comes with [PlexUX](https://github.com/nick2000713/PlexUX#install), my Plex interface for Kodi. That is how I use and test it.
++There is nothing to install from here then.
++
++Without PlexUX, in Kodi:
++
++1. Settings → System → Add-ons: switch on "Unknown sources".
++2. Settings → File manager → Add source: `https://nick2000713.github.io/PlexUX/`
++3. Settings → Add-ons → Install from zip file → that source → `repository.plexux-1.0.0.zip`
++4. Install from repository → PlexUX Repository → Video add-ons → PlexKConnect
++
++Updates then come by themselves. With other skins it should work like the original, but I have not tested that. The zip files are
++also in the [releases](https://github.com/nick2000713/PlexKConnect/releases).
++
++**You have PlexKodiConnect already?** Kodi sees both as the same add-on, so this one replaces it, and sign-in and settings stay.
++Make a backup first.
+ 
+-It comes with [PlexUX](https://github.com/nick2000713/PlexUX), my Plex interface for Kodi, and that is how I use and test it. The
+-zip file is in the [releases there](https://github.com/nick2000713/PlexUX/releases). With other skins it should work like the
+-original, but I have not tested that. The package also has a small Rust program for the sync
+-([source](https://github.com/nick2000713/PlexUX/tree/main/native/list)); without it Python does the same.
++The package also has a small Rust program for the sync
++([source](https://github.com/nick2000713/PlexUX/tree/main/native/list)). Without it Python does the same.
+ 
+ **Problems and pull requests**
+ 
+-Please report problems with this version [here](https://github.com/nick2000713/PlexKodiConnect/issues), not to croneter. Pull
++Please report problems with this version [here](https://github.com/nick2000713/PlexKConnect/issues), not to croneter. Pull
+ requests are welcome. The original can take back whatever it likes.
+ 
+ Below is the readme of the original. Its links lead there.
+diff --git a/addon.xml b/addon.xml
+index f4cb40d8..121b2a16 100644
+--- a/addon.xml
++++ b/addon.xml
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+-<addon  id="plugin.video.plexkodiconnect" name="PlexKodiConnect" version="3.12.6+plexux.2" provider-name="croneter, PlexUX">
++<addon  id="plugin.video.plexkodiconnect" name="PlexKConnect" version="3.12.6+plexux.3" provider-name="croneter, nick2000713">
+   <requires>
+     <import addon="xbmc.python" version="3.0.0"/>
+     <import addon="script.module.requests" version="2.22.0" />
+@@ -48,13 +48,13 @@
+     </assets>
+     <summary lang="en">Native Integration of Plex into Kodi</summary>
+     <description lang="en">Connect Kodi to your Plex Media Server. This plugin assumes that you manage all your videos with Plex (and none with Kodi). You might lose data already stored in the Kodi video and music databases (as this plugin directly changes them). Use at your own risk!</description>
+-    <disclaimer lang="en">Changed version for PlexUX, not supported by croneter: please report problems to PlexUX. Use at your own risk</disclaimer>
++    <disclaimer lang="en">A fork of PlexKodiConnect, not supported by croneter: please report problems on the page of PlexKConnect. Use at your own risk</disclaimer>
+     <platform>all</platform>
+     <license>GNU GENERAL PUBLIC LICENSE. Version 2, June 1991</license>
+     <forum>https://forums.plex.tv</forum>
+-    <website>https://github.com/nick2000713/PlexKodiConnect</website>
++    <website>https://github.com/nick2000713/PlexKConnect</website>
+     <email></email>
+-    <source>https://github.com/nick2000713/PlexKodiConnect</source>
++    <source>https://github.com/nick2000713/PlexKConnect</source>
+     <summary lang="nl_NL">Directe integratie van Plex in Kodi</summary>
+     <description lang="nl_NL">Verbind Kodi met je Plex Media Server. Deze plugin gaat ervan uit dat je al je video's met Plex (en niet met Kodi) beheerd. Je kunt gegevens reeds opgeslagen in de databases voor video en muziek van Kodi (deze plugin wijzigt deze gegevens direct) verliezen. Gebruik op eigen risico!</description>
+     <disclaimer lang="nl_NL">Gebruik op eigen risico</disclaimer>
+@@ -113,7 +113,13 @@
+     <summary lang="ko_KR">Plex를 Kodi에 기본 통합</summary>
+     <description lang="ko_KR">Kodi를 Plex Media Server에 연결합니다. 이 플러그인은 Plex로 모든 비디오를 관리하고 Kodi로는 관리하지 않는다고 가정합니다. Kodi 비디오 및 음악 데이터베이스에 이미 저장된 데이터가 손실 될 수 있습니다 (이 플러그인이 직접 변경하므로). 자신의 책임하에 사용하십시오!</description>
+     <disclaimer lang="ko_KR">자신의 책임하에 사용</disclaimer>
+-    <news>version 3.12.6+plexux.2 (changed by PlexUX, 2026-12-28):
++    <news>version 3.12.6+plexux.3 (2026-12-28):
++- New name: PlexKConnect, a fork of PlexKodiConnect maintained by nick2000713. Settings and sign-in stay as they are
++- Logos of movies and shows come from Plex
++- Artwork is cached without Kodi's web server
++- Fewer questions on a new installation
++
++version 3.12.6+plexux.2 (changed by PlexUX, 2026-12-28):
+ - Titles and descriptions in another language than the one of the PMS, only on this device
+ 
+ version 3.12.6+plexux.1 (changed by PlexUX, 2026-12-27):
+diff --git a/changelog.txt b/changelog.txt
+index bb8e0cc7..823e567f 100644
+--- a/changelog.txt
++++ b/changelog.txt
+@@ -1,3 +1,9 @@
++version 3.12.6+plexux.3 (2026-12-28):
++- New name: PlexKConnect, a fork of PlexKodiConnect maintained by nick2000713. Settings and sign-in stay as they are
++- Logos of movies and shows come from Plex
++- Artwork is cached without Kodi's web server
++- Fewer questions on a new installation
++
+ version 3.12.6+plexux.2 (changed by PlexUX, 2026-12-28):
+ - Titles and descriptions in another language than the one of the PMS, only on this device
+ 
+diff --git a/resources/language/resource.language.cs_CZ/strings.po b/resources/language/resource.language.cs_CZ/strings.po
+index 913e2cd1..3150edbd 100644
+--- a/resources/language/resource.language.cs_CZ/strings.po
++++ b/resources/language/resource.language.cs_CZ/strings.po
+@@ -19,8 +19,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -171,7 +171,7 @@ msgstr "Stahování obrázků PKC dokončeno"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -891,8 +891,8 @@ msgstr "Opravit databázi Kodi (vynutit aktualizaci všeho obsahu)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Vyresetovat databázi Kodi a případně i nastavení PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Vyresetovat databázi Kodi a případně i nastavení PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1542,10 +1542,10 @@ msgstr "Nemohu zastavit běh databáze. Prosím zkuste to později."
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Obnovit všechna nastavení doplňku PlexKodiConnect? (to obvykle není vhodné a"
++"Obnovit všechna nastavení doplňku PlexKConnect? (to obvykle není vhodné a"
+ " je to zbytečné!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.da_DK/strings.po b/resources/language/resource.language.da_DK/strings.po
+index c104382b..81cb8b04 100644
+--- a/resources/language/resource.language.da_DK/strings.po
++++ b/resources/language/resource.language.da_DK/strings.po
+@@ -20,8 +20,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -171,7 +171,7 @@ msgstr "PKC billede caching er færdiggjort"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -894,8 +894,8 @@ msgstr "Reparér Kodi databasen (gennemtvinger opdatering af al indhold)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Nulstil Kodi databasen og valgfri nulstilling af PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Nulstil Kodi databasen og valgfri nulstilling af PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1550,10 +1550,10 @@ msgstr "Kunne ikke stoppe den kørende database. Prøv igen senere."
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Nulstil alle indstillinger for PlexKodiConnect Addon? (dette er normalt ikke"
++"Nulstil alle indstillinger for PlexKConnect Addon? (dette er normalt ikke"
+ " anbefalet og unødvendigt!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.de_DE/strings.po b/resources/language/resource.language.de_DE/strings.po
+index defb6e1c..8a7ab7f6 100644
+--- a/resources/language/resource.language.de_DE/strings.po
++++ b/resources/language/resource.language.de_DE/strings.po
+@@ -18,8 +18,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -173,11 +173,11 @@ msgstr "PKC Bilder-Caching beendet"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+-"Um ein reibungsloses PlexKodiConnect-Erlebnis zu gewährleisten, wird "
++"Um ein reibungsloses PlexKConnect-Erlebnis zu gewährleisten, wird "
+ "DRINGEND empfohlen, für die Ersteinrichtung und für mögliche Datenbank-"
+ "Resets den Standard-Skin \"Estuary\" von Kodi zu verwenden. Weiterfahren?"
+ 
+@@ -913,8 +913,8 @@ msgstr "Kodi Datenbank reparieren (alle Einträge aktualisieren)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Kodi Datenbank und optional PlexKodiConnect zurücksetzen"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Kodi Datenbank und optional PlexKConnect zurücksetzen"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1577,10 +1577,10 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Alle PlexKodiConnect Einstellungen zurücksetzen? (normalerweise NICHT "
++"Alle PlexKConnect Einstellungen zurücksetzen? (normalerweise NICHT "
+ "empfohlen und nicht nötig!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.el_GR/strings.po b/resources/language/resource.language.el_GR/strings.po
+index 8f114e88..97b8a507 100644
+--- a/resources/language/resource.language.el_GR/strings.po
++++ b/resources/language/resource.language.el_GR/strings.po
+@@ -18,8 +18,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -167,7 +167,7 @@ msgstr ""
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -873,7 +873,7 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ 
+ # PKC Settings - Artwork
+@@ -1480,7 +1480,7 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+ 
+diff --git a/resources/language/resource.language.en_gb/strings.po b/resources/language/resource.language.en_gb/strings.po
+index ec1e823c..af620305 100644
+--- a/resources/language/resource.language.en_gb/strings.po
++++ b/resources/language/resource.language.en_gb/strings.po
+@@ -24,7 +24,7 @@ msgid "Plex"
+ msgstr ""
+ 
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
++msgid "PlexKConnect"
+ msgstr ""
+ 
+ msgctxt "#30000"
+@@ -165,7 +165,7 @@ msgstr ""
+ 
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+-msgid "To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to use Kodi's default skin \"Estuary\" for initial set-up and for possible database resets. Continue?"
++msgid "To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to use Kodi's default skin \"Estuary\" for initial set-up and for possible database resets. Continue?"
+ msgstr ""
+ 
+ msgctxt "#30030"
+@@ -1034,7 +1034,7 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ 
+ # PKC Settings - Artwork
+@@ -1601,7 +1601,7 @@ msgid "Could not stop the database from running. Please try again later."
+ msgstr ""
+ 
+ msgctxt "#39603"
+-msgid "Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended and unnecessary!)"
++msgid "Reset all PlexKConnect Addon settings? (this is usually NOT recommended and unnecessary!)"
+ msgstr ""
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.es_AR/strings.po b/resources/language/resource.language.es_AR/strings.po
+index 8d95e971..1104af98 100644
+--- a/resources/language/resource.language.es_AR/strings.po
++++ b/resources/language/resource.language.es_AR/strings.po
+@@ -18,8 +18,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -174,7 +174,7 @@ msgstr "El caché de imágenes solo-PKC fue completado"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -905,10 +905,10 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ "Restablecer la base de datos de Kodi y oopcionalmente restablecer "
+-"PlexKodiConnect"
++"PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1565,10 +1565,10 @@ msgstr "No se pudo detener la base de datos. Por favor inténtelo más tarde."
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"¿Restablecer todos los ajustes de PlexKodiConnect? (esto generalmente NO es "
++"¿Restablecer todos los ajustes de PlexKConnect? (esto generalmente NO es "
+ "recomendable ni necesario!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.es_ES/strings.po b/resources/language/resource.language.es_ES/strings.po
+index 08612a07..7c6d3951 100644
+--- a/resources/language/resource.language.es_ES/strings.po
++++ b/resources/language/resource.language.es_ES/strings.po
+@@ -20,8 +20,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -176,7 +176,7 @@ msgstr "El caché de imágenes solo-PKC fue completado"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -907,10 +907,10 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ "Restablecer la base de datos de Kodi y oopcionalmente restablecer "
+-"PlexKodiConnect"
++"PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1567,10 +1567,10 @@ msgstr "No se pudo detener la base de datos. Por favor inténtelo más tarde."
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"¿Restablecer todos los ajustes de PlexKodiConnect? (esto generalmente NO es "
++"¿Restablecer todos los ajustes de PlexKConnect? (esto generalmente NO es "
+ "recomendable ni necesario!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.es_MX/strings.po b/resources/language/resource.language.es_MX/strings.po
+index b1d23522..cd0606e1 100644
+--- a/resources/language/resource.language.es_MX/strings.po
++++ b/resources/language/resource.language.es_MX/strings.po
+@@ -18,8 +18,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -174,7 +174,7 @@ msgstr "El caché de imágenes solo-PKC fue completado"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -905,10 +905,10 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ "Restablecer la base de datos de Kodi y oopcionalmente restablecer "
+-"PlexKodiConnect"
++"PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1565,10 +1565,10 @@ msgstr "No se pudo detener la base de datos. Por favor inténtelo más tarde."
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"¿Restablecer todos los ajustes de PlexKodiConnect? (esto generalmente NO es "
++"¿Restablecer todos los ajustes de PlexKConnect? (esto generalmente NO es "
+ "recomendable ni necesario!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.fr_CA/strings.po b/resources/language/resource.language.fr_CA/strings.po
+index 589ead73..e2b39be1 100644
+--- a/resources/language/resource.language.fr_CA/strings.po
++++ b/resources/language/resource.language.fr_CA/strings.po
+@@ -20,8 +20,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -175,7 +175,7 @@ msgstr "Mise en cache de images pour PKC-seulement terminée"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -909,10 +909,10 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ "Réinitialiser la base de données de Kodi et, éventuellement, réinitialiser "
+-"PlexKodiConnect"
++"PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -978,7 +978,7 @@ msgid ""
+ "syncing?"
+ msgstr ""
+ "Kodi ne peut pas localiser le fichier %s. Veuillez vérifier les paramètres "
+-"de PlexKodiConnect. Arrêter la synchronisation ?"
++"de PlexKConnect. Arrêter la synchronisation ?"
+ 
+ # Pop-up on initial sync
+ msgctxt "#39033"
+@@ -1583,10 +1583,10 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Réinitialiser tous les paramètres de PlexKodiConnect Addon? (ceci n’est "
++"Réinitialiser tous les paramètres de PlexKConnect Addon? (ceci n’est "
+ "généralement pas recommandée et inutiles!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.fr_FR/strings.po b/resources/language/resource.language.fr_FR/strings.po
+index a6e96e79..f155527c 100644
+--- a/resources/language/resource.language.fr_FR/strings.po
++++ b/resources/language/resource.language.fr_FR/strings.po
+@@ -24,8 +24,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -179,7 +179,7 @@ msgstr "Mise en cache de images pour PKC-seulement terminée"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -913,10 +913,10 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ "Réinitialiser la base de données de Kodi et, éventuellement, réinitialiser "
+-"PlexKodiConnect"
++"PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -982,7 +982,7 @@ msgid ""
+ "syncing?"
+ msgstr ""
+ "Kodi ne peut pas localiser le fichier %s. Veuillez vérifier les paramètres "
+-"de PlexKodiConnect. Arrêter la synchronisation ?"
++"de PlexKConnect. Arrêter la synchronisation ?"
+ 
+ # Pop-up on initial sync
+ msgctxt "#39033"
+@@ -1587,10 +1587,10 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Réinitialiser tous les paramètres de PlexKodiConnect Addon? (ceci n’est "
++"Réinitialiser tous les paramètres de PlexKConnect Addon? (ceci n’est "
+ "généralement pas recommandée et inutiles!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.hu_HU/strings.po b/resources/language/resource.language.hu_HU/strings.po
+index 0907c4f3..890c4be7 100644
+--- a/resources/language/resource.language.hu_HU/strings.po
++++ b/resources/language/resource.language.hu_HU/strings.po
+@@ -19,8 +19,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -176,7 +176,7 @@ msgstr "PKC képek gyorsítótárazása befejeződött"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -912,9 +912,9 @@ msgstr "Kodi adatbázis javítása (minden tartalom kényszerített frissítése
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+-"Kodi adatbázis visszaállítása és a PlexKodiConnect választható "
++"Kodi adatbázis visszaállítása és a PlexKConnect választható "
+ "visszaállítása"
+ 
+ # PKC Settings - Artwork
+@@ -1576,10 +1576,10 @@ msgstr "A Kodi adatbázis megállítása sikertelen. Kérem próbálja újra ké
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Visszaállítja az összes PlexKodiConnect kiegészítő beállítást? (ez általában"
++"Visszaállítja az összes PlexKConnect kiegészítő beállítást? (ez általában"
+ " NEM ajánlott és szükségtelen!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.it_IT/strings.po b/resources/language/resource.language.it_IT/strings.po
+index 1b3e574c..a1d6fec9 100644
+--- a/resources/language/resource.language.it_IT/strings.po
++++ b/resources/language/resource.language.it_IT/strings.po
+@@ -21,8 +21,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -174,7 +174,7 @@ msgstr "Cache delle immagini di PKC completato"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -904,8 +904,8 @@ msgstr "Ripara database di Kodi (forza aggiornamento di tutti i contenuti)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Reset database di Kodi e opzionalmente reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Reset database di Kodi e opzionalmente reset PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1574,10 +1574,10 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Resettare tutte le impostazioni di PlexKodiConnect? (questo solitamente NON "
++"Resettare tutte le impostazioni di PlexKConnect? (questo solitamente NON "
+ "E' raccomandato, né necessario!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.ko_KR/strings.po b/resources/language/resource.language.ko_KR/strings.po
+index 6d77a344..8d63bba0 100644
+--- a/resources/language/resource.language.ko_KR/strings.po
++++ b/resources/language/resource.language.ko_KR/strings.po
+@@ -24,8 +24,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -177,7 +177,7 @@ msgstr "PKC 전용 이미지 캐싱 완료"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -882,8 +882,8 @@ msgstr "Kodi 데이터베이스 복구 (모든 콘텐츠 강제 업데이트)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Kodi 데이터베이스를 재설정하고 선택적으로 PlexKodiConnect를 재설정하십시오."
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Kodi 데이터베이스를 재설정하고 선택적으로 PlexKConnect를 재설정하십시오."
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1508,9 +1508,9 @@ msgstr "데이터베이스 실행을 중지 할 수 없습니다. 나중에 다
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+-msgstr "모든 PlexKodiConnect 애드온 설정을 재설정 하시겠습니까? (일반적으로 권장되지 않으며 불필요합니다!)"
++msgstr "모든 PlexKConnect 애드온 설정을 재설정 하시겠습니까? (일반적으로 권장되지 않으며 불필요합니다!)"
+ 
+ msgctxt "#39700"
+ msgid "Amazon Alexa (Voice Recognition)"
+diff --git a/resources/language/resource.language.lt_LT/strings.po b/resources/language/resource.language.lt_LT/strings.po
+index 7a86c2a1..a68f8acc 100644
+--- a/resources/language/resource.language.lt_LT/strings.po
++++ b/resources/language/resource.language.lt_LT/strings.po
+@@ -19,8 +19,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -174,7 +174,7 @@ msgstr "„PKC“-baigtas tik  atvaizdžių podėliavimas"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -901,10 +901,10 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ "Atkurkite „Kodi“ duomenų bazę ir pasirinktinai iš naujo nustatykite "
+-"„PlexKodiConnect“"
++"„PlexKConnect“"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1561,10 +1561,10 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Atkurti visus „PlexKodiConnect“ plėtinio nustatymus? (paprastai "
++"Atkurti visus „PlexKConnect“ plėtinio nustatymus? (paprastai "
+ "nerekomenduojama ir nereikalinga!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.lv_LV/strings.po b/resources/language/resource.language.lv_LV/strings.po
+index 05cae2de..26b4f0fe 100644
+--- a/resources/language/resource.language.lv_LV/strings.po
++++ b/resources/language/resource.language.lv_LV/strings.po
+@@ -18,8 +18,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -169,7 +169,7 @@ msgstr "Tikai-PKC attēlu kešošana pabeigta"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -887,8 +887,8 @@ msgstr "Labot Kodi datu bāzi (piespiedu visa satura atjaunošana)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Atiestatīt Kodi datubāzi un iespējams atiestatīt PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Atiestatīt Kodi datubāzi un iespējams atiestatīt PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1511,7 +1511,7 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+ 
+diff --git a/resources/language/resource.language.nl_NL/strings.po b/resources/language/resource.language.nl_NL/strings.po
+index 0d429cb4..07e3c68f 100644
+--- a/resources/language/resource.language.nl_NL/strings.po
++++ b/resources/language/resource.language.nl_NL/strings.po
+@@ -22,8 +22,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -173,7 +173,7 @@ msgstr "PKC afbeelding caching voltooid"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -898,8 +898,8 @@ msgstr "Herstel de Kodi database (forceer update alle inhoud)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Reset de Kodi database en reset optioneel PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Reset de Kodi database en reset optioneel PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1550,10 +1550,10 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Reset alle instellingen van de PlexKodiConnect Addon? (dit is gewoonlijk "
++"Reset alle instellingen van de PlexKConnect Addon? (dit is gewoonlijk "
+ "niet aanbevolen en onnodig!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.no_NO/strings.po b/resources/language/resource.language.no_NO/strings.po
+index 43523f92..1917664f 100644
+--- a/resources/language/resource.language.no_NO/strings.po
++++ b/resources/language/resource.language.no_NO/strings.po
+@@ -20,8 +20,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -175,7 +175,7 @@ msgstr "PKC mellomlagring av bilder gjennomført"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -894,8 +894,8 @@ msgstr "Reparer Kodi database (krev oppdatering av alt innhold)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Nullstill Kodi database og evt. nullstill PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Nullstill Kodi database og evt. nullstill PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1543,10 +1543,10 @@ msgstr "Kunne ikke stoppe database fra å kjøre. Vennligst prøv igjen senere."
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Tilbakestill alle PlexKodiConnect innstillinger (dette er vanligvis ikke "
++"Tilbakestill alle PlexKConnect innstillinger (dette er vanligvis ikke "
+ "anbefalt og er unødvendig!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.pl_PL/strings.po b/resources/language/resource.language.pl_PL/strings.po
+index 040ab416..c8c40774 100644
+--- a/resources/language/resource.language.pl_PL/strings.po
++++ b/resources/language/resource.language.pl_PL/strings.po
+@@ -21,8 +21,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -173,7 +173,7 @@ msgstr ""
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -878,7 +878,7 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ 
+ # PKC Settings - Artwork
+@@ -1485,7 +1485,7 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+ 
+diff --git a/resources/language/resource.language.pt_BR/strings.po b/resources/language/resource.language.pt_BR/strings.po
+index 45cbaab4..a6dee21c 100644
+--- a/resources/language/resource.language.pt_BR/strings.po
++++ b/resources/language/resource.language.pt_BR/strings.po
+@@ -19,8 +19,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -172,7 +172,7 @@ msgstr "Armazenamento PKC somente imagens finalizado"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -889,7 +889,7 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ 
+ # PKC Settings - Artwork
+@@ -1538,10 +1538,10 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Repor todas as definições de Addon do PlexKodiConnect? (Isto NÃO e "
++"Repor todas as definições de Addon do PlexKConnect? (Isto NÃO e "
+ "recomendado e desnecessário!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.pt_PT/strings.po b/resources/language/resource.language.pt_PT/strings.po
+index d270a603..6a4d603e 100644
+--- a/resources/language/resource.language.pt_PT/strings.po
++++ b/resources/language/resource.language.pt_PT/strings.po
+@@ -20,8 +20,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -173,7 +173,7 @@ msgstr ""
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -892,7 +892,7 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ 
+ # PKC Settings - Artwork
+@@ -1541,10 +1541,10 @@ msgstr ""
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Repor todas as definições de Addon do PlexKodiConnect? (Isto NÃO e "
++"Repor todas as definições de Addon do PlexKConnect? (Isto NÃO e "
+ "recomendado e desnecessário!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.ru_RU/strings.po b/resources/language/resource.language.ru_RU/strings.po
+index fb3499f8..cab4fe7d 100644
+--- a/resources/language/resource.language.ru_RU/strings.po
++++ b/resources/language/resource.language.ru_RU/strings.po
+@@ -23,8 +23,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -176,7 +176,7 @@ msgstr "Кеширование изображений PKC завершено"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -902,8 +902,8 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Сброс базы данных Kodi и возможная перезагрузка PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Сброс базы данных Kodi и возможная перезагрузка PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1556,10 +1556,10 @@ msgstr "Не удалось остановить работу базы данн
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Сбросить все настройки PlexKodiConnect Addon? (обычно это не нужно и НЕ "
++"Сбросить все настройки PlexKConnect Addon? (обычно это не нужно и НЕ "
+ "рекомендуется!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.sv_SE/strings.po b/resources/language/resource.language.sv_SE/strings.po
+index 3f5de318..c77bafb1 100644
+--- a/resources/language/resource.language.sv_SE/strings.po
++++ b/resources/language/resource.language.sv_SE/strings.po
+@@ -24,8 +24,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -176,7 +176,7 @@ msgstr "Cachelagring av PKC-bilder färdig"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -897,8 +897,8 @@ msgstr "Reparera databasen för Kodi (tvinga uppdatering för allt innehåll)"
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Återställ Kodi-databasen och återställ eventuellt PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Återställ Kodi-databasen och återställ eventuellt PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1550,10 +1550,10 @@ msgstr "Kunde inte stoppa databasen från att köra. Försök igen senare."
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Återställ alla PlexKodiConnect-inställningar? (detta är oftast INTE "
++"Återställ alla PlexKConnect-inställningar? (detta är oftast INTE "
+ "rekommenderat eller nödvändigt!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.uk_UA/strings.po b/resources/language/resource.language.uk_UA/strings.po
+index fb7ea5c0..cdb14097 100644
+--- a/resources/language/resource.language.uk_UA/strings.po
++++ b/resources/language/resource.language.uk_UA/strings.po
+@@ -18,8 +18,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -170,7 +170,7 @@ msgstr "Кешування зображень PKC завершено"
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -897,8 +897,8 @@ msgstr "Відновити БД Kodi (примусове оновлення вс
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
+-msgstr "Скинути БД Kodi та опціонально and optionally скинути PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
++msgstr "Скинути БД Kodi та опціонально and optionally скинути PlexKConnect"
+ 
+ # PKC Settings - Artwork
+ msgctxt "#39020"
+@@ -1556,10 +1556,10 @@ msgstr "Не вдається зупинити роботу БД. Будь-ла
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+ msgstr ""
+-"Скинути всі налаштування додатка PlexKodiConnect? (це, як правило, НЕ "
++"Скинути всі налаштування додатка PlexKConnect? (це, як правило, НЕ "
+ "рекомендується і не потрібно!)"
+ 
+ msgctxt "#39700"
+diff --git a/resources/language/resource.language.zh_CN/strings.po b/resources/language/resource.language.zh_CN/strings.po
+index 2bbcc5cb..8690f85c 100644
+--- a/resources/language/resource.language.zh_CN/strings.po
++++ b/resources/language/resource.language.zh_CN/strings.po
+@@ -20,8 +20,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -169,7 +169,7 @@ msgstr ""
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -872,7 +872,7 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ 
+ # PKC Settings - Artwork
+@@ -1481,9 +1481,9 @@ msgstr "无法停止数据库运行。请稍后再试。"
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+-msgstr "重置所有 PlexKodiConnect Addon 设置？(通常不建议并无必要!)"
++msgstr "重置所有 PlexKConnect Addon 设置？(通常不建议并无必要!)"
+ 
+ msgctxt "#39700"
+ msgid "Amazon Alexa (Voice Recognition)"
+diff --git a/resources/language/resource.language.zh_TW/strings.po b/resources/language/resource.language.zh_TW/strings.po
+index e6643671..b4ae4168 100644
+--- a/resources/language/resource.language.zh_TW/strings.po
++++ b/resources/language/resource.language.zh_TW/strings.po
+@@ -18,8 +18,8 @@ msgstr ""
+ 
+ # Add-on settings
+ msgctxt "#29999"
+-msgid "PlexKodiConnect"
+-msgstr "PlexKodiConnect"
++msgid "PlexKConnect"
++msgstr "PlexKConnect"
+ 
+ msgctxt "#30000"
+ msgid "Server Address (IP)"
+@@ -167,7 +167,7 @@ msgstr ""
+ # Warning shown when PKC switches to the Kodi default skin Estuary
+ msgctxt "#30029"
+ msgid ""
+-"To ensure a smooth PlexKodiConnect experience, it is HIGHLY recommended to "
++"To ensure a smooth PlexKConnect experience, it is HIGHLY recommended to "
+ "use Kodi's default skin \"Estuary\" for initial set-up and for possible "
+ "database resets. Continue?"
+ msgstr ""
+@@ -870,7 +870,7 @@ msgstr ""
+ 
+ # PKC Settings - Advanced
+ msgctxt "#39019"
+-msgid "Reset the Kodi database and optionally reset PlexKodiConnect"
++msgid "Reset the Kodi database and optionally reset PlexKConnect"
+ msgstr ""
+ 
+ # PKC Settings - Artwork
+@@ -1477,9 +1477,9 @@ msgstr "不能停止運行中的資料庫。請稍後再試。"
+ 
+ msgctxt "#39603"
+ msgid ""
+-"Reset all PlexKodiConnect Addon settings? (this is usually NOT recommended "
++"Reset all PlexKConnect Addon settings? (this is usually NOT recommended "
+ "and unnecessary!)"
+-msgstr "重置所有的 PlexKodiConnect 外掛程式設置嗎？(不推薦且沒有必要！)"
++msgstr "重置所有的 PlexKConnect 外掛程式設置嗎？(不推薦且沒有必要！)"
+ 
+ msgctxt "#39700"
+ msgid "Amazon Alexa (Voice Recognition)"
+diff --git a/resources/lib/initialsetup.py b/resources/lib/initialsetup.py
+index 02e2a256..fd9ea23a 100644
+--- a/resources/lib/initialsetup.py
++++ b/resources/lib/initialsetup.py
+@@ -123,7 +123,7 @@ class InitialSetup(object):
+             # "SSL certificate failed to validate. Please check {0}
+             # for solutions."
+             utils.messageDialog(utils.lang(29999),
+-                                utils.lang(30503).format('github.com/nick2000713/PlexKodiConnect/issues'))
++                                utils.lang(30503).format('github.com/nick2000713/PlexKConnect/issues'))
+             return
+         except Exception:
+             error = True
