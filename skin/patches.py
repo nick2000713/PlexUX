@@ -1230,6 +1230,26 @@ def patch_row_style(text):
     return text[:last] + rule + text[last:], True
 
 
+def patch_row_sort(text):
+    """Kodi loads every row without a fixed order again whenever a video starts or stops: six Pythons right while the player
+    opens the video. Our rows come in their order and say themselves when they changed. By track number, which no video has,
+    the order stays as it is (Kodi sorts stable and leaves folders where they are)."""
+    old = '    <value name="widget_sortby">{item_widget_sortby}</value>\n'
+    if text.count(old) != 1:
+        return text, False
+    return text.replace(old, '''    <rules name="widget_sortby">
+        <rule>
+            <condition>plugin://script.plexux.helper/>>{item_path}</condition>
+            <value>track</value>
+        </rule>
+        <rule>
+            <condition>True</condition>
+            <value>{item_widget_sortby}</value>
+        </rule>
+    </rules>
+'''), True
+
+
 PATCHES = [
     ('1080i/*.xml', patch_ids, 'Skin-Id'),
     ('shortcuts/skinvariables-generator.json', patch_ids, 'Skin-Id des Menü-Generators'),
@@ -1274,6 +1294,7 @@ PATCHES = [
     ('1080i/Includes_Actions.xml', patch_build_onload, 'Menüs nur neu bauen, wenn sich etwas geändert hat'),
     ('shortcuts/skinvariables-build-templates.json', patch_build_templates, 'Merkt sich, woraus die Menüs gebaut wurden'),
     ('shortcuts/generator/data/setup/widgets_include_row.xml', patch_row_style, 'Neue PlexUX-Reihen als Poster'),
+    ('shortcuts/generator/data/setup/widgets_row.xml', patch_row_sort, 'PlexUX-Reihen nicht bei jedem Abspielen neu laden'),
     ('shortcuts/skinvariables-shortcut-config.json', patch_picker, 'PlexUX-Reihen im Menü-Editor'),
     ('shortcuts/skinvariables-skinsettings.json', patch_autoscroll, 'Lauftext in Beschreibungen ist ab Werk aus'),
     ('1080i/Includes_Defaults.xml', patch_autoscroll, 'Lauftext in Beschreibungen ist ab Werk aus'),

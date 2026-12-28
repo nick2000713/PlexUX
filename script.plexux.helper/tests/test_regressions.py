@@ -1325,5 +1325,45 @@ class MarkerIntegrationTests(unittest.TestCase):
         self.assertEqual(len(created), 1)
 
 
+class DirectStartTests(unittest.TestCase):
+    """A start goes straight to our PlexKodiConnect; Kodi's way over the add-on path only if that does not answer."""
+
+    def play(self, answer, **more):
+        import socket
+        import threading
+        calls, orders = [], []
+        address = '\0plexux-test-%d' % os.getpid()
+
+        def rpc(method, **params):
+            calls.append(method)
+            return {'episodedetails': {'file': 'plugin://plugin.video.plexkodiconnect.tvshows/1/?plex_id=29'}} if 'Details' in method else 'OK'
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(address)
+        listener.listen(1)
+
+        def serve():
+            connection, _ = listener.accept()
+            with connection:
+                orders.append(connection.recv(99))
+                connection.sendall(answer)
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        with patch.object(ops, 'DIRECT', address), patch.object(ops, 'jsonrpc', side_effect=rpc), \
+                patch.object(ops, '_stored', return_value=None), patch.object(ops, 'hold_audio_language'), \
+                patch('resources.lib.versions.settle'):
+            ops.play('episode', 5, True, **more)
+        thread.join(1)
+        listener.close()
+        return orders, calls
+
+    def test_order_taken(self):
+        orders, calls = self.play(b'ok')
+        self.assertEqual(orders, [b'PLAY 29 episode 1'])
+        self.assertNotIn('Player.Open', calls)
+
+    def test_not_taken_goes_the_usual_way(self):
+        self.assertIn('Player.Open', self.play(b'no')[1])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -31,7 +31,7 @@ L_COLLECTION, L_SIMILAR = 450, 460
 L_WAIT_FANART, L_WAIT_LOGO = 960, 961   # waiting / closing screen images, set with fixed paths in play()
 PICTURES = 0.8         # Kodi loads the page's pictures again after a video
 CLOSE_FADE = 0.35       # the closing screen fades in over the video this long after Stop (WindowOpen in the skin file)
-START_AFTER = 0.35      # Play: the waiting screen has mostly faded in before Kodi starts the video
+START_AFTER = 0.1       # Play: PlexKodiConnect needs 0.25 s before Kodi has anything to do, the waiting screen fades in meanwhile
 SHOW_PROPS = ['title', 'year', 'mpaa', 'genre', 'plot', 'rating', 'ratings', 'userrating', 'episode',
               'watchedepisodes', 'art', 'cast', 'file', 'season']
 
@@ -993,11 +993,11 @@ class Details(xbmcgui.WindowXMLDialog):
         ops.cancel_start(kind, dbid)
 
     def _start(self, kind, dbid, resume, cancelled):
-        # Kodi stalls its drawing for a moment when it hands the start to PKC: the fade into the waiting screen
-        # jumped half-way. Most of it is done after 350 ms (450 ms in the skin file).
+        # Kodi stalls its drawing for a moment when it starts something: the fade into the waiting screen jumped half-way.
+        # Most of it is done after 350 ms (450 ms in the skin file).
         if cancelled.wait(START_AFTER):
             return
-        ops.play(kind, dbid, resume, cancelled)
+        ops.play(kind, dbid, resume, cancelled, fade=0.25)
         if not cancelled.is_set():
             self._close_when_playing(cancelled)
 

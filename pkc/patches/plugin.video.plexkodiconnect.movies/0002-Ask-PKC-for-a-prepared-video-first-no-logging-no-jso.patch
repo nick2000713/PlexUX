@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Mon, 28 Dec 2026 03:11:37 +0100
+Subject: [PATCH] Ask PKC for a prepared video first: no logging, no json
+
+---
+ __pycache__/default.cpython-314.pyc | Bin 0 -> 2832 bytes
+ default.py                          |  20 ++++++++++++--------
+ 2 files changed, 12 insertions(+), 8 deletions(-)
+ create mode 100644 __pycache__/default.cpython-314.pyc
+
+diff --git a/__pycache__/default.cpython-314.pyc b/__pycache__/default.cpython-314.pyc
+new file mode 100644
+index 0000000000000000000000000000000000000000..62d4ccc4e596079d23e95e69d1de60de8225718f
+GIT binary patch
+literal 2832
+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
+ZbaGq}G`PlL_>rH1$Mz#T1B(<m5CC7%EvWzi
+
+literal 0
+HcmV?d00001
+
+diff --git a/default.py b/default.py
+index 9ed7224..2ca94a6 100644
+--- a/default.py
++++ b/default.py
+@@ -1,7 +1,6 @@
+ # -*- coding: utf-8 -*-
+ # We need this in order to use add-on paths like
+ # 'plugin://plugin.video.plexkodiconnect.MOVIES' in the Kodi video database
+-from logging import getLogger
+ import sys
+ import os
+ 
+@@ -16,16 +15,14 @@ __temp_path__ = os.path.join(__addon__.getAddonInfo('path'), 'resources', 'lib')
+ __base__ = xbmcvfs.translatePath(__temp_path__)
+ sys.path.append(__base__)
+ 
+-import transfer, loghandler
+-
+-loghandler.config()
+-LOG = getLogger('PLEX.MOVIES')
++import direct_client
+ 
+ 
+ def play():
+     """
+     Start up playback_starter in main Python thread
+     """
++    LOG.info('PKC add-on for movies started')
+     LOG.debug('Full sys.argv received: %s', sys.argv)
+     request = f'{sys.argv[2]}&handle={int(sys.argv[1])}'
+     if 'resume:true' in sys.argv:
+@@ -48,6 +45,13 @@ def play():
+ 
+ 
+ if __name__ == '__main__':
+-    LOG.info('PKC add-on for movies started')
+-    play()
+-    LOG.info('PKC add-on for movies stopped')
++    # These two alone take 100 ms to load on a small box: only if PKC has not
++    # prepared the video already
++    if not direct_client.play(int(sys.argv[1]), sys.argv[2]):
++        from logging import getLogger
++        import loghandler
++        import transfer
++        loghandler.config()
++        LOG = getLogger('PLEX.MOVIES')
++        play()
++        LOG.info('PKC add-on for movies stopped')

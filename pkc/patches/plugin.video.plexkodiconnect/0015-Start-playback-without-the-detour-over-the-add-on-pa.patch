@@ -1,0 +1,460 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PlexUX <plexux@example.invalid>
+Date: Mon, 28 Dec 2026 03:11:37 +0100
+Subject: [PATCH] Start playback without the detour over the add-on path
+
+Kodi's way starts Python twice for each video, the first time only to find out what to play, and lets that fail. PlexUX gives
+its order through a local socket (direct.py), and the answer for the second Python is prepared while Kodi starts it. Other
+starts use the socket instead of a window property that the main loop looks at every 200 ms.
+---
+ resources/lib/direct.py        | 140 +++++++++++++++++++++++++++++++++
+ resources/lib/direct_client.py |  87 ++++++++++++++++++++
+ resources/lib/playback.py      |  43 +++++++---
+ resources/lib/service_entry.py |   9 +++
+ resources/lib/transfer.py      |  39 +++------
+ 5 files changed, 281 insertions(+), 37 deletions(-)
+ create mode 100644 resources/lib/direct.py
+ create mode 100644 resources/lib/direct_client.py
+
+diff --git a/resources/lib/direct.py b/resources/lib/direct.py
+new file mode 100644
+index 00000000..15bede0b
+--- /dev/null
++++ b/resources/lib/direct.py
+@@ -0,0 +1,140 @@
++#!/usr/bin/env python
++# -*- coding: utf-8 -*-
++"""
++PlexUX: a local socket for starting playback.
++
++Kodi's way over the add-on path starts Python twice for each video: the first
++one fails on purpose, just to tell us what to play. And the main loop looks for
++orders only 5 times a second. PlexUX gives its order here instead, and while
++Kodi starts the Python that asks for the URL, we already prepare the answer.
++
++    PLAY <plex_id> <plex_type> <resume: 0 or 1>  ->  ok
++    COMMAND <a command for service_entry.py>     ->  ok
++    READY <plex_id>  ->  marshal: the data of a PKCListItem, False if the user
++                         changed their mind; nothing if we did not prepare it
++
++Without an answer (other system, older version) everything goes the usual way.
++"""
++from logging import getLogger
++from threading import Event, Thread
++from time import monotonic
++import marshal
++import socket
++
++from . import app, backgroundthread, direct_client, playback
++from . import playback_starter
++
++LOG = getLogger('PLEX.direct')
++# Seconds that Kodi has to ask for the video, later on it is another start
++VALID_FOR = 15
++
++
++class Prepared(object):
++    """
++    The answer to the question for the URL that Kodi is about to ask
++    """
++    current = None
++
++    def __init__(self, item):
++        self.item = item
++        self.answer = b''
++        self.done = Event()
++        self.until = monotonic() + VALID_FOR
++
++    def prepare(self):
++        try:
++            listitem = playback.resolve_item(self.item)
++            self.answer = marshal.dumps(listitem.data if listitem else False)
++        except Exception as err:
++            # Kodi will ask us the usual way
++            LOG.warning('Could not prepare %s: %r', self.item, err)
++        finally:
++            self.done.set()
++
++    @classmethod
++    def take(cls, plex_id):
++        prepared, cls.current = cls.current, None
++        if (not prepared or prepared.item.plex_id != plex_id or
++                monotonic() > prepared.until):
++            return b''
++        prepared.done.wait(20)
++        if prepared.answer:
++            # Persist the current PlaylistItem so we can fall back to PMS on failure
++            app.PLAYSTATE.item = prepared.item
++        return prepared.answer
++
++
++class PlayTask(backgroundthread.Task):
++    def __init__(self, plex_id, plex_type, resume):
++        self.args = (plex_id, plex_type, resume)
++        self.prepared = None
++        super(PlayTask, self).__init__()
++
++    def run(self):
++        Prepared.current = None
++        playback.start(*self.args, announce=self.announce)
++        if self.prepared:
++            self.prepared.prepare()
++
++    def announce(self, item):
++        # Now, not after the start: Kodi might be faster than we are
++        self.prepared = Prepared.current = Prepared(item)
++
++
++class Listener(Thread):
++    def __init__(self):
++        super(Listener, self).__init__(name='PKC direct', daemon=True)
++        self.socket = None
++
++    def open(self):
++        """
++        Raises OSError or AttributeError if this system has no such sockets
++        """
++        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
++        self.socket.bind(direct_client.ADDRESS)
++        self.socket.listen(4)
++        self.start()
++
++    def close(self):
++        if self.socket:
++            try:
++                # wakes up accept()
++                self.socket.shutdown(socket.SHUT_RDWR)
++            except OSError:
++                pass
++            self.socket.close()
++
++    def run(self):
++        while True:
++            try:
++                connection, _ = self.socket.accept()
++            except OSError:
++                return
++            Thread(target=self.answer, args=(connection, ), daemon=True).start()
++
++    @staticmethod
++    def answer(connection):
++        with connection:
++            try:
++                connection.settimeout(5)
++                order, _, rest = connection.recv(65536).decode('utf-8').partition(' ')
++                connection.sendall(handle(order, rest))
++            except (OSError, ValueError) as err:
++                LOG.warning('Could not answer: %r', err)
++
++
++def handle(order, rest):
++    if order == 'READY':
++        return Prepared.take(int(rest))
++    elif not app.CONN.online or not app.ACCOUNT.authenticated:
++        # The usual way tells the user
++        return b'no'
++    elif order == 'PLAY':
++        plex_id, plex_type, resume = rest.split(' ')
++        task = PlayTask(int(plex_id), plex_type, resume == '1')
++    elif order == 'COMMAND' and rest.startswith('PLAY-'):
++        task = playback_starter.PlaybackTask(rest[len('PLAY-'):])
++    else:
++        return b'no'
++    backgroundthread.BGThreader.addTasksToFront([task])
++    return b'ok'
+diff --git a/resources/lib/direct_client.py b/resources/lib/direct_client.py
+new file mode 100644
+index 00000000..5d44a615
+--- /dev/null
++++ b/resources/lib/direct_client.py
+@@ -0,0 +1,87 @@
++#!/usr/bin/env python
++# -*- coding: utf-8 -*-
++"""
++The other end of direct.py, for the Python that Kodi starts for each video.
++Loads nothing else: logging alone takes 100 ms on a small box, socket 14 ms.
++"""
++import _socket
++import marshal
++
++import xbmcgui
++import xbmcplugin
++
++# Starts with 0: no file, gone together with Kodi
++ADDRESS = '\0plexkodiconnect'
++
++
++def ask(order):
++    """
++    Returns the answer [bytes] of PKC, empty if there is none
++    """
++    answer = b''
++    try:
++        connection = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
++        try:
++            connection.settimeout(25)
++            connection.connect(ADDRESS)
++            connection.sendall(order.encode('utf-8'))
++            while True:
++                data = connection.recv(65536)
++                if not data:
++                    break
++                answer += data
++        finally:
++            connection.close()
++    except (OSError, AttributeError):
++        pass
++    return answer
++
++
++def play(handle, query):
++    """
++    Returns True if PKC has prepared the video of this add-on path
++    """
++    plex_id = [x[len('plex_id='):] for x in query.lstrip('?').split('&')
++               if x.startswith('plex_id=')]
++    if handle == -1 or not plex_id or not plex_id[0].isdigit():
++        return False
++    answer = ask('READY ' + plex_id[0])
++    if not answer:
++        return False
++    data = marshal.loads(answer)
++    # False: the user cancelled
++    xbmcplugin.setResolvedUrl(handle, bool(data),
++                              from_data(data) if data else xbmcgui.ListItem())
++    return True
++
++
++def from_data(data):
++    """
++    Insert PKCListItem().data and you will receive a valid XBMC listitem
++    """
++    listitem = xbmcgui.ListItem(label=data.get('label'),
++                                label2=data.get('label2'),
++                                path=data.get('path'),
++                                offscreen=True)
++    if data['info']:
++        listitem.setInfo(**data['info'])
++    for stream in data['stream_info']:
++        # Kodi's JSON-RPC streamdetails hold a list of dicts per type (one per
++        # audio/subtitle track), and Kodi 22 only accepts string values here
++        values = stream['dictionary']
++        for entry in values if isinstance(values, list) else [values]:
++            if not isinstance(entry, dict):
++                continue
++            listitem.addStreamInfo(
++                cType=stream['cType'],
++                dictionary={str(k): str(v) for k, v in entry.items()
++                            if v is not None})
++    if data['art']:
++        listitem.setArt(data['art'])
++    for key, value in data['property'].items():
++        listitem.setProperty(key, value)
++    if data['subtitles']:
++        listitem.setSubtitles(data['subtitles'])
++    if data['contextmenu']:
++        listitem.addContextMenuItems(data['contextmenu'])
++    return listitem
+diff --git a/resources/lib/playback.py b/resources/lib/playback.py
+index 38f372b5..124da10a 100644
+--- a/resources/lib/playback.py
++++ b/resources/lib/playback.py
+@@ -172,7 +172,21 @@ def _playlist_playback(plex_id):
+     _conclude_playback(playqueue, pos=0)
+ 
+ 
+-def _playback_init(plex_id, plex_type, playqueue, pos, resume):
++def start(plex_id, plex_type, resume, announce):
++    """
++    PlexUX: starts a video without Kodi having asked us for it. Calls announce
++    with the PlaylistItem that Kodi is going to ask for
++    """
++    global RESOLVE
++    with app.APP.lock_playqueues:
++        RESOLVE = False
++        app.PLAYSTATE.context_menu_play = False
++        app.PLAYSTATE.force_transcode = False
++        playqueue = app.PLAYQUEUES.from_plex_type(plex_type)
++        _playback_init(plex_id, plex_type, playqueue, 0, resume, announce)
++
++
++def _playback_init(plex_id, plex_type, playqueue, pos, resume, announce=None):
+     """
+     Playback setup if Kodi starts playing an item for the first time.
+     """
+@@ -191,7 +205,7 @@ def _playback_init(plex_id, plex_type, playqueue, pos, resume):
+         # playqueue.kodi_pl.size() could return more than one - since playback
+         # was initiated from the audio queue!
+         LOG.debug('Detected widget playback for videos')
+-    elif playqueue.kodi_pl.size() > 1:
++    elif not announce and playqueue.kodi_pl.size() > 1:
+         # Special case - we already got a filled Kodi playqueue
+         try:
+             _init_existing_kodi_playlist(playqueue, pos)
+@@ -265,6 +279,8 @@ def _playback_init(plex_id, plex_type, playqueue, pos, resume):
+     # cache will have been flushed for some reason. Hence the 2nd call for
+     # plugin://pkc will be lost; Kodi will try to startup playback for an empty
+     # path: log entry is "CGUIWindowVideoBase::OnPlayMedia <missing path>"
++    if announce:
++        announce(playqueue.items[pos])
+     thread.start()
+ 
+ 
+@@ -464,30 +480,39 @@ def _conclude_playback(playqueue, pos):
+     """
+     LOG.debug('Concluding playback for playqueue position %s', pos)
+     item = playqueue.items[pos]
++    listitem = resolve_item(item)
++    if listitem is None:
++        _ensure_resolve()
++        return
++    # Persist the current PlaylistItem so we can fall back to PMS on failure
++    app.PLAYSTATE.item = item
++    transfer.send(listitem)
++    LOG.debug('Done concluding playback')
++
++
++def resolve_item(item):
++    """
++    Returns the PKCListItem() with the URL to play for the PlaylistItem or None
++    if the user cancelled or there is none
++    """
+     if item.api.mediastream_number() is None:
+         # E.g. user could choose between several media streams and cancelled
+         LOG.debug('Did not get a mediastream_number')
+-        _ensure_resolve()
+         return
+     item.api.part = item.part or 0
+     playback_decision.set_pkc_playmethod(item.api, item)
+     if not playback_decision.audio_subtitle_prefs(item.api, item):
+         LOG.info('Did not set audio subtitle prefs, aborting silently')
+-        _ensure_resolve()
+         return
+     playback_decision.set_playurl(item.api, item)
+     if not item.file:
+         LOG.info('Did not get a playurl, aborting playback silently')
+-        _ensure_resolve()
+         return
+     listitem = item.api.listitem(listitem=transfer.PKCListItem, resume=False)
+     listitem.setPath(item.file)
+     if item.playmethod != v.PLAYBACK_METHOD_DIRECT_PATH:
+         listitem.setSubtitles(item.api.cache_external_subs())
+-    # Persist the current PlaylistItem so we can fall back to PMS on failure
+-    app.PLAYSTATE.item = item
+-    transfer.send(listitem)
+-    LOG.debug('Done concluding playback')
++    return listitem
+ 
+ 
+ def process_indirect(key, offset, resolve=True):
+diff --git a/resources/lib/service_entry.py b/resources/lib/service_entry.py
+index 19a9b3ad..09093a45 100644
+--- a/resources/lib/service_entry.py
++++ b/resources/lib/service_entry.py
+@@ -15,6 +15,7 @@ from . import plex_db
+ from . import plex_companion
+ from . import plex_functions as PF
+ from . import playback_starter
++from . import direct
+ from . import variables as v
+ from . import app
+ from . import loghandler
+@@ -105,6 +106,7 @@ class Service(object):
+         self.setup = None
+         self.pms_ws = None
+         self.alexa_ws = None
++        self.direct = None
+         # Flags for other threads
+         self.connection_check_running = False
+         self.auth_running = False
+@@ -614,6 +616,11 @@ class Service(object):
+                 if self.companion_polling is not None:
+                     self.companion_polling.start()
+                 self.alexa_ws.start()
++                self.direct = direct.Listener()
++                try:
++                    self.direct.open()
++                except (OSError, AttributeError) as err:
++                    LOG.info('No direct way to start playback: %r', err)
+ 
+             elif app.APP.is_playing:
+                 skip_plex_markers.check()
+@@ -622,6 +629,8 @@ class Service(object):
+ 
+         # EXITING PKC
+         # Tell all threads to terminate (e.g. several lib sync threads)
++        if self.direct:
++            self.direct.close()
+         LOG.debug('Aborting all threads')
+         app.APP.stop_pkc = True
+         backgroundthread.BGThreader.shutdown(block=False)
+diff --git a/resources/lib/transfer.py b/resources/lib/transfer.py
+index 986b70af..b2652e99 100644
+--- a/resources/lib/transfer.py
++++ b/resources/lib/transfer.py
+@@ -10,6 +10,12 @@ import json
+ import xbmc
+ import xbmcgui
+ 
++try:
++    from . import direct_client
++except ImportError:
++    # The helper add-ons import this module on its own
++    import direct_client
++
+ LOG = getLogger('PLEX.transfer')
+ WINDOW = xbmcgui.Window(10000)
+ WINDOW_UPSTREAM = 'plexkodiconnect.result.upstream'
+@@ -80,6 +86,9 @@ def plex_command(value):
+     Used to funnel states between different Python instances. NOT really thread
+     safe - let's hope the Kodi user can't click fast enough
+     """
++    if (value.startswith('PLAY-') and
++            direct_client.ask('COMMAND ' + value) == b'ok'):
++        return
+     while kodi_window(WINDOW_COMMAND):
+         xbmc.sleep(50)
+     kodi_window(WINDOW_COMMAND, value=value)
+@@ -137,40 +146,14 @@ def wait_for_transfer(source='main'):
+             LOG.debug('Received')
+             result = json.loads(result)
+             return de_serialize(result)
+-        xbmc.sleep(50)
++        xbmc.sleep(10)
+ 
+ 
+ def convert_pkc_to_listitem(pkc_listitem):
+     """
+     Insert a PKCListItem() and you will receive a valid XBMC listitem
+     """
+-    data = pkc_listitem.data
+-    listitem = xbmcgui.ListItem(label=data.get('label'),
+-                                label2=data.get('label2'),
+-                                path=data.get('path'),
+-                                offscreen=True)
+-    if data['info']:
+-        listitem.setInfo(**data['info'])
+-    for stream in data['stream_info']:
+-        # Kodi's JSON-RPC streamdetails hold a list of dicts per type (one per
+-        # audio/subtitle track), and Kodi 22 only accepts string values here
+-        values = stream['dictionary']
+-        for entry in values if isinstance(values, list) else [values]:
+-            if not isinstance(entry, dict):
+-                continue
+-            listitem.addStreamInfo(
+-                cType=stream['cType'],
+-                dictionary={str(k): str(v) for k, v in entry.items()
+-                            if v is not None})
+-    if data['art']:
+-        listitem.setArt(data['art'])
+-    for key, value in data['property'].items():
+-        listitem.setProperty(key, value)
+-    if data['subtitles']:
+-        listitem.setSubtitles(data['subtitles'])
+-    if data['contextmenu']:
+-        listitem.addContextMenuItems(data['contextmenu'])
+-    return listitem
++    return direct_client.from_data(pkc_listitem.data)
+ 
+ 
+ class PKCListItem(object):

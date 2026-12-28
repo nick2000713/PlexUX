@@ -2,6 +2,7 @@
 import json
 import os
 import random
+import socket
 import threading
 import time
 
@@ -15,6 +16,7 @@ from resources.lib.actions import jsonrpc, log
 SET_METHOD = {'episode': 'VideoLibrary.SetEpisodeDetails', 'movie': 'VideoLibrary.SetMovieDetails',
               'tvshow': 'VideoLibrary.SetTVShowDetails'}
 AUDIO_LANGUAGE = 'locale.audiolanguage'
+DIRECT = '\0plexkodiconnect'       # local socket of our PlexKodiConnect (direct.py there)
 AUDIO_HOLD_MAX = 120    # a start that never reaches its picture (or PKC's trailers first) gives the setting back
 
 
@@ -81,20 +83,38 @@ CALL_OFF = 'plexux_call_off'             # Home property: Back was pressed in Ko
 CANCEL_FOR = 90                          # seconds a start can still be on its way (PlexKodiConnect busy with its sync)
 
 
-def play(kind, dbid, resume, cancelled=None):
-    """cancelled: an Event set when the user goes back while this start is still being prepared."""
+def play(kind, dbid, resume, cancelled=None, fade=0):
+    """cancelled: an Event set when the user goes back while this start is still being prepared.
+    fade: seconds a fade still needs before Kodi may stall; only waited for on Kodi's way, the direct one is that late anyway."""
     log(f'play {kind}={dbid} resume={resume}')
     home = xbmcgui.Window(10000)
     home.clearProperty(CALL_OFF)
     _set_cancelled({k: at for k, at in _cancelled().items() if k != f'{kind}:{dbid}'})
     from resources.lib import versions          # it needs this module, too
-    versions.settle(plex.plex_id(get(kind, dbid, ['file']).get('file')))
+    plex_id = plex.plex_id(get(kind, dbid, ['file']).get('file'))
+    versions.settle(plex_id)
     hold_audio_language(kind, dbid)
-    if (cancelled and cancelled.is_set()) \
-            or jsonrpc('Player.Open', item={kind + 'id': dbid}, options={'resume': resume}) != 'OK':
+    if (cancelled and cancelled.is_set()) or not (
+            _order(plex_id, kind, resume) or not (cancelled and cancelled.wait(fade))
+            and jsonrpc('Player.Open', item={kind + 'id': dbid}, options={'resume': resume}) == 'OK'):
         release_audio_language(force=True)
     elif cancelled and cancelled.is_set():       # called off while Kodi took the order
         cancel_start(kind, dbid)
+
+
+def _order(plex_id, kind, resume):
+    """Gives the start straight to our version of PlexKodiConnect (direct.py there). Kodi's way goes over the add-on path: it
+    starts a Python only to find out what to play and lets that fail. False: another version or offline, take Kodi's way."""
+    if not plex_id:
+        return False
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(2)
+            connection.connect(DIRECT)
+            connection.sendall(f'PLAY {plex_id} {kind} {int(resume)}'.encode())
+            return connection.recv(16) == b'ok'
+    except (OSError, AttributeError):
+        return False
 
 
 def _cancelled():
