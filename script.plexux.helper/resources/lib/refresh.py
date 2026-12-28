@@ -28,7 +28,8 @@ class Refresher(threading.Thread):
         self._force = False        # resume points changed: reload even when Plex's order is the same
         self._last = 0.0
         self._wake = threading.Event()
-        self._stills = None        # episode pictures still to be stored, None = find out which
+        self._pictures = None      # still to be stored, None = find out which
+        self._gone = set()         # addresses that have none
 
     def ask(self, what, delay=0.0, force=False):
         """Library changes come in bursts (PlexKodiConnect's sync): each one moves the reload back."""
@@ -75,18 +76,20 @@ class Refresher(threading.Thread):
                 log(f'home rows: {what} changed, written in {(time.monotonic() - started) * 1000:.0f} ms')
 
     def _spare_time(self):
-        """Episode pictures, a few at a time; the first key pressed ends it."""
-        if self._stills is None:
-            self._stills = warm.missing_stills(widgets.row_entries())
-            if self._stills:
-                log(f'{len(self._stills)} episode pictures to store')
+        """Pictures of episodes and actors, a few at a time; the first key pressed ends it."""
+        if self._pictures is None:
+            self._pictures = warm.missing_pictures(widgets.row_entries(), self._gone)
+            if self._pictures:
+                log(f'{len(self._pictures)} pictures to store')
         end = time.monotonic() + 2
-        while self._stills and time.monotonic() < end and xbmc.getCondVisibility(f'System.IdleTime({IDLE})'):
-            warm.fetch_picture(self._stills.pop(0))
-        if self._stills:
+        while self._pictures and time.monotonic() < end and xbmc.getCondVisibility(f'System.IdleTime({IDLE})'):
+            url = self._pictures.pop(0)
+            if not warm.fetch_picture(url):
+                self._gone.add(url)
+        if self._pictures:
             self.ask('spare', 0.3 if xbmc.getCondVisibility(f'System.IdleTime({IDLE})') else IDLE)
         else:
-            self._stills = None
+            self._pictures = None
 
     def run(self):
         monitor = xbmc.Monitor()
@@ -115,7 +118,7 @@ class Refresher(threading.Thread):
                             self._write(what)
                         self._fetch(what)
                     self._write(what)
-                    self._stills = None
+                    self._pictures = None
                     self.ask('spare', 20)
                     if what == 'lists':
                         widgets.tidy_rows()

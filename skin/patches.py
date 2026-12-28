@@ -250,6 +250,8 @@ def _tabs(first, extra):
 
 def _hub_tab(cid, prop, active=False, message=None):
     # like Plex: moving along the tabs only moves the focus, OK opens the page; the side menu folds in
+    # Back goes to the side menu, as in a row (the group's own onback is not asked). Straight to Home, the page kept its
+    # focus on the tabs and pulled the user out of the side menu when it was entered again.
     click = 'SetFocus(602)' if active else f'NotifyAll(plexux,lib_{message})'
     texture = MEDIA + 'plexux_tab_active.png' if active else ''
     return f"""
@@ -261,6 +263,7 @@ def _hub_tab(cid, prop, active=False, message=None):
                                 <texturenofocus border="24,0,24,0">{texture}</texturenofocus>
                                 <label>$INFO[Window(Home).Property(plexux_{prop})]</label>
                                 <onfocus>ClearProperty(HomeSwitcher.IsVisible,Home)</onfocus>
+                                <onback>300</onback>
                                 <onclick>{click}</onclick>
                             </control>"""
 

@@ -1,10 +1,11 @@
 """Fetched while nobody is waiting: what a page would otherwise have to ask the Plex server for while it opens.
 
 Colours: Plex paints every title's page in colours of its artwork. All of a library's come in one answer and are kept in
-a small text file, so a page has them in its first frame. Stills: the pictures of the episodes, for the seasons the rows
-of the home screens lead to; Kodi keeps them in its own picture cache from then on.
+a small text file, so a page has them in its first frame. Pictures: those of the episodes, for the seasons the rows of the
+home screens lead to, and of the actors; Kodi keeps them in its own picture cache from then on.
 """
 import os
+import shutil
 import sqlite3
 import urllib.parse
 
@@ -19,7 +20,11 @@ CORNERS = ('topLeft', 'topRight', 'bottomLeft')
 PAGE = 500                   # titles per answer: all films at once are 3 MB of text to take apart
 LEAVE_OUT = {'excludeElements': 'Media,Genre,Country,Guid,Rating,Collection,Director,Writer,Role,Image,Field,Label,Producer',
              'excludeFields': 'summary,tagline,file'}
-MOST_STILLS = 800
+MOST = 800                   # pictures per round
+FACES = 8                    # of a cast row are seen without moving in it
+ROOM = 5 << 30               # bytes free on the box before the actors of the whole library are stored (47 KB each)
+CAST = ("FROM actor_link l JOIN art a ON a.media_id = l.actor_id AND a.media_type = 'actor' AND a.type = 'thumb' "
+        'WHERE l.cast_order < ?')
 
 
 def _folder():
@@ -84,7 +89,7 @@ def learn_colours():
         log(f'colours of {len(lines)} titles in library {key}')
 
 
-# ---------------------------------------------------------------- stills
+# ---------------------------------------------------------------- pictures
 def _seasons(db, entries):
     """Kodi's ids of the seasons these titles open with, in the order of the rows."""
     found = []
@@ -101,20 +106,53 @@ def _seasons(db, entries):
     return found
 
 
-def missing_stills(entries):
-    """URLs of the episode pictures behind these row entries that Kodi has not stored yet."""
+def _faces(db, entries):
+    """The actors a page shows without moving along them, of the titles in the rows."""
     urls = []
+    for entry in entries:
+        info = dict(entry[5])
+        kind, dbid = info.get('setMediaType'), info.get('setDbId')
+        if kind == store.EPISODE:                   # its page shows the cast of the whole show
+            row = db.execute('SELECT idShow FROM episode WHERE idEpisode = ?', (dbid,)).fetchone()
+            kind, dbid = store.SHOW, row and row[0]
+        urls += [r[0] for r in db.execute(f"SELECT a.url {CAST} AND l.media_type = ? AND l.media_id = ? ORDER BY l.cast_order",
+                                          (FACES, kind, dbid))]
+    return urls
+
+
+def _all_faces(textures):
+    """The same for the rest of the library, only those Kodi has not stored. 11 ms for the first, 240 ms when none is left."""
+    db = sqlite3.connect(f'file:{store._database("MyVideos")}?mode=ro', uri=True, timeout=5)
+    try:
+        db.execute('ATTACH ? AS t', (f'file:{textures}?mode=ro',))
+        return [r[0] for r in db.execute(
+            f"SELECT DISTINCT a.url {CAST} AND l.media_type IN ('movie', 'tvshow') AND a.url LIKE 'http%' AND "
+            "NOT EXISTS (SELECT 1 FROM t.texture WHERE url = a.url) LIMIT ?", (FACES, MOST))]
+    finally:
+        db.close()
+
+
+def missing_pictures(entries, gone=()):
+    """URLs of pictures Kodi has not stored yet, what is needed first at the front: the episodes behind these row
+    entries, their actors, then the actors of the whole library. PlexKodiConnect only stores posters and artwork: the
+    round pictures of a cast row stayed empty until the internet had answered. gone: addresses without a picture."""
+    entries = list(entries)
+    urls, textures = [], store._database('Textures')
     with store.connect() as db:
         for season in _seasons(db, entries):
             urls += [r[0] for r in db.execute(
                 "SELECT a.url FROM episode e JOIN art a ON a.media_id = e.idEpisode AND a.media_type = 'episode' AND "
                 "a.type = 'thumb' WHERE e.idSeason = ? ORDER BY CAST(e.c13 AS INTEGER)", (season,))]
-    cache = sqlite3.connect(f'file:{store._database("Textures")}?mode=ro', uri=True, timeout=5)
+        urls += _faces(db, entries)
+    cache = sqlite3.connect(f'file:{textures}?mode=ro', uri=True, timeout=5)
     try:
-        return [u for u in urls if u.startswith('http')
-                and not cache.execute('SELECT 1 FROM texture WHERE url = ?', (u,)).fetchone()][:MOST_STILLS]
+        found = [u for u in dict.fromkeys(urls) if u.startswith('http') and u not in gone
+                 and not cache.execute('SELECT 1 FROM texture WHERE url = ?', (u,)).fetchone()][:MOST]
     finally:
         cache.close()
+    if len(found) < MOST and shutil.disk_usage(os.path.dirname(textures)).free > ROOM:
+        found += [u for u in _all_faces(textures) if u not in gone and u not in found]
+    return found[:MOST]
 
 
 def fetch_picture(url):

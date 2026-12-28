@@ -154,8 +154,9 @@
             <animation effect="slide" end="0,-400" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(page),show)">Conditional</animation>
             <animation effect="slide" end="0,-490" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(page),episodes)">Conditional</animation>
             <animation effect="slide" end="0,-440" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(has_collection),1) + !Integer.IsGreater(Container(460).NumItems,0)">Conditional</animation>
-            <animation effect="slide" end="0,-990" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + [Control.HasFocus(460) | [Control.HasFocus(400) + Integer.IsGreater(Container(460).NumItems,0)]]">Conditional</animation>
-            <animation effect="slide" end="0,-560" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(page),movie) + !String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460)">Conditional</animation>
+            <animation effect="slide" end="0,-990" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + [Control.HasFocus(460) | [Control.HasFocus(400) + Integer.IsGreater(Container(460).NumItems,0)]] + !String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
+            <animation effect="slide" end="0,-570" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460) + String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
+            <animation effect="slide" end="0,-560" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(page),movie) + !String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460) + !String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
             <animation effect="fade" start="0" end="100" time="700" tween="sine" easing="inout" condition="String.IsEqual(Window.Property(fromvideo),1)">WindowOpen</animation>
             <animation effect="slide" start="0,0" end="0,-30" time="220" tween="cubic" easing="inout" condition="!String.IsEqual(Window.Property(closing),1) + String.IsEqual(Window.Property(page),episodes) + String.IsEqual(Window.Property(morph),1) + !String.IsEqual(Window.Property(instant),1)">WindowClose</animation>
             <animation effect="slide" start="0,0" end="0,-30" time="220" tween="cubic" easing="inout" reversible="false" condition="String.IsEqual(Window.Property(closing),1) + String.IsEqual(Window.Property(page),episodes) + String.IsEqual(Window.Property(morph),1) + !String.IsEqual(Window.Property(instant),1)">Conditional</animation>
@@ -179,8 +180,9 @@
             <animation effect="slide" end="0,-400" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(page),show)">Conditional</animation>
             <animation effect="slide" end="0,-490" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(page),episodes)">Conditional</animation>
             <animation effect="slide" end="0,-440" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(has_collection),1) + !Integer.IsGreater(Container(460).NumItems,0)">Conditional</animation>
-            <animation effect="slide" end="0,-990" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + [Control.HasFocus(460) | [Control.HasFocus(400) + Integer.IsGreater(Container(460).NumItems,0)]]">Conditional</animation>
-            <animation effect="slide" end="0,-560" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(page),movie) + !String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460)">Conditional</animation>
+            <animation effect="slide" end="0,-990" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + [Control.HasFocus(460) | [Control.HasFocus(400) + Integer.IsGreater(Container(460).NumItems,0)]] + !String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
+            <animation effect="slide" end="0,-570" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460) + String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
+            <animation effect="slide" end="0,-560" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(page),movie) + !String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460) + !String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
             <animation effect="fade" start="0" end="100" time="700" tween="sine" easing="inout" condition="String.IsEqual(Window.Property(fromvideo),1)">WindowOpen</animation>
             <animation effect="slide" start="0,0" end="0,-30" time="220" tween="cubic" easing="inout" condition="!String.IsEqual(Window.Property(closing),1) + String.IsEqual(Window.Property(page),episodes) + String.IsEqual(Window.Property(morph),1) + !String.IsEqual(Window.Property(instant),1)">WindowClose</animation>
             <animation effect="slide" start="0,0" end="0,-30" time="220" tween="cubic" easing="inout" reversible="false" condition="String.IsEqual(Window.Property(closing),1) + String.IsEqual(Window.Property(page),episodes) + String.IsEqual(Window.Property(morph),1) + !String.IsEqual(Window.Property(instant),1)">Conditional</animation>
@@ -205,8 +207,9 @@
             <animation effect="slide" end="0,-400" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(page),show)">Conditional</animation>
             <animation effect="slide" end="0,-490" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(page),episodes)">Conditional</animation>
             <animation effect="slide" end="0,-440" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(has_collection),1) + !Integer.IsGreater(Container(460).NumItems,0)">Conditional</animation>
-            <animation effect="slide" end="0,-990" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + [Control.HasFocus(460) | [Control.HasFocus(400) + Integer.IsGreater(Container(460).NumItems,0)]]">Conditional</animation>
-            <animation effect="slide" end="0,-560" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(page),movie) + !String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460)">Conditional</animation>
+            <animation effect="slide" end="0,-990" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + [Control.HasFocus(460) | [Control.HasFocus(400) + Integer.IsGreater(Container(460).NumItems,0)]] + !String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
+            <animation effect="slide" end="0,-570" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460) + String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
+            <animation effect="slide" end="0,-560" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(page),movie) + !String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460) + !String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
             <animation effect="fade" start="0" end="100" time="700" tween="sine" easing="inout" condition="String.IsEqual(Window.Property(fromvideo),1)">WindowOpen</animation>
             <animation effect="slide" start="0,0" end="0,-30" time="220" tween="cubic" easing="inout" condition="!String.IsEqual(Window.Property(closing),1) + String.IsEqual(Window.Property(page),episodes) + String.IsEqual(Window.Property(morph),1) + !String.IsEqual(Window.Property(instant),1)">WindowClose</animation>
             <animation effect="slide" start="0,0" end="0,-30" time="220" tween="cubic" easing="inout" reversible="false" condition="String.IsEqual(Window.Property(closing),1) + String.IsEqual(Window.Property(page),episodes) + String.IsEqual(Window.Property(morph),1) + !String.IsEqual(Window.Property(instant),1)">Conditional</animation>
@@ -261,8 +264,9 @@
             <animation effect="slide" end="0,-400" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(page),show)">Conditional</animation>
             <animation effect="slide" end="0,-490" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(page),episodes)">Conditional</animation>
             <animation effect="slide" end="0,-440" time="350" tween="cubic" easing="inout" condition="Control.HasFocus(400) + String.IsEqual(Window.Property(has_collection),1) + !Integer.IsGreater(Container(460).NumItems,0)">Conditional</animation>
-            <animation effect="slide" end="0,-990" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + [Control.HasFocus(460) | [Control.HasFocus(400) + Integer.IsGreater(Container(460).NumItems,0)]]">Conditional</animation>
-            <animation effect="slide" end="0,-560" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(page),movie) + !String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460)">Conditional</animation>
+            <animation effect="slide" end="0,-990" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + [Control.HasFocus(460) | [Control.HasFocus(400) + Integer.IsGreater(Container(460).NumItems,0)]] + !String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
+            <animation effect="slide" end="0,-570" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460) + String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
+            <animation effect="slide" end="0,-560" time="350" tween="cubic" easing="inout" condition="String.IsEqual(Window.Property(page),movie) + !String.IsEqual(Window.Property(has_collection),1) + Control.HasFocus(460) + !String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
 
             <!-- ============ season tabs (episodes page) ============ -->
             <control type="list" id="100">
@@ -1066,8 +1070,9 @@
                 </control>
             </control>
 
-            <!-- ============ similar films ============ -->
+            <!-- ============ similar films: without any cast they take its place ============ -->
             <control type="group">
+                <animation effect="slide" end="0,-420" time="0" condition="String.IsEqual(Window.Property(no_cast),1)">Conditional</animation>
                 <animation effect="slide" end="0,400" time="0" condition="String.IsEqual(Window.Property(has_collection),1)">Conditional</animation>
                 <control type="group">
                 <left>70</left><top>1100</top>

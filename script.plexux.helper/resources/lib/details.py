@@ -622,6 +622,7 @@ class Details(xbmcgui.WindowXMLDialog):
 
     def fill_cast(self, cast):
         lst = self.getControl(L_CAST)
+        self.setProperty('no_cast', '' if cast else '1')     # the similar films move up into the gap
         lst.reset()
         items = []
         for c in (cast or [])[:25]:

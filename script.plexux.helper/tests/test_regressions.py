@@ -8,6 +8,7 @@ import time
 import types
 import contextlib
 import shutil
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -668,6 +669,93 @@ class WarmTests(unittest.TestCase):
     def test_without_any_file(self):
         shutil.rmtree(self.folder)
         self.assertIsNone(self.warm.colours('1'))
+
+
+class PictureTests(unittest.TestCase):
+    """The cast row stayed empty until the internet had answered: only 6 % of the faces were on the box."""
+
+    def setUp(self):
+        from resources.lib import warm
+        self.warm = warm
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.paths = {n: os.path.join(folder, n + '1.db') for n in ('MyVideos', 'Textures')}
+        db = sqlite3.connect(self.paths['MyVideos'])
+        db.executescript("""CREATE TABLE actor_link (actor_id, media_id, media_type, role, cast_order);
+            CREATE TABLE art (media_id, media_type, type, url); CREATE TABLE episode (idEpisode, idShow, idSeason, c13);
+            INSERT INTO episode VALUES (50, 3, 9, '1'); INSERT INTO art VALUES (50, 'episode', 'thumb', 'http://still');""")
+        for kind, dbid, first in (('movie', 1, 100), ('tvshow', 3, 200), ('movie', 2, 300)):
+            for n in range(10):
+                db.execute('INSERT INTO actor_link VALUES (?, ?, ?, ?, ?)', (first + n, dbid, kind, '', n))
+                db.execute('INSERT INTO art VALUES (?, ?, ?, ?)', (first + n, 'actor', 'thumb', f'http://{first + n}'))
+        db.commit()
+        db.close()
+        cache = sqlite3.connect(self.paths['Textures'])
+        cache.execute('CREATE TABLE texture (url)')
+        cache.execute("INSERT INTO texture VALUES ('http://101')")
+        cache.commit()
+        cache.close()
+        connection = sqlite3.connect(self.paths['MyVideos'])
+        self.addCleanup(connection.close)
+        for target, value in (('_database', self.paths.get), ('connect', lambda: contextlib.nullcontext(connection))):
+            patcher = patch.object(warm.store, target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def entry(kind, dbid):
+        return (0, 0, 0, 0, 0, [('setMediaType', kind), ('setDbId', dbid)])
+
+    def missing(self, *gone):
+        return self.warm.missing_pictures([self.entry('movie', 1), self.entry('episode', 50)], gone)
+
+    def test_rows_first_then_the_library_and_nothing_twice(self):
+        found = self.missing()
+        self.assertEqual(found[0], 'http://still')
+        self.assertEqual(found[1:16], [f'http://{n}' for n in (100, *range(102, 108), *range(200, 208))])
+        self.assertEqual(sorted(found[16:]), [f'http://{n}' for n in range(300, 308)])
+
+    def test_an_address_without_a_picture_is_not_asked_again(self):
+        self.assertNotIn('http://300', self.missing('http://300', 'http://100'))
+        self.assertNotIn('http://100', self.missing('http://300', 'http://100'))
+
+    def test_little_room_on_the_box(self):
+        with patch.object(self.warm, 'ROOM', 1 << 60):
+            self.assertEqual(len(self.missing()), 16)
+
+
+class FirstTitlesTests(unittest.TestCase):
+    """A collection opened for the first time stayed empty for 0.4 s, until Kodi had read it."""
+
+    TITLES = [{'type': 'tvshow', 'id': 1, 'sort': 'The Zebra', 'premiered': '2013-04-01'},
+              {'type': 'tvshow', 'id': 2, 'sort': 'Apple', 'premiered': '2019-04-01'},
+              {'type': 'episode', 'id': 3, 'sort': '', 'premiered': ''},
+              {'type': 'tvshow', 'id': 4, 'sort': 'mango', 'premiered': '2013-09-01'}]
+
+    def start(self, key, found=(10, 20, 30, 40), desc=False):
+        from resources.lib import library
+        with patch.object(library.store, 'connect', lambda: contextlib.nullcontext(None)), \
+                patch.object(library.store, 'by_plex_ids', return_value=list(self.TITLES)) as asked:
+            return library.Library.start_of(None, {'sort': (key, desc), 'found': found}), asked.called
+
+    def test_in_kodis_order(self):
+        self.assertEqual(self.start('titleSort')[0], ['tvshow', [2, 4, 1]])
+        self.assertEqual(self.start('originallyAvailableAt')[0], ['tvshow', [4, 1, 2]])
+
+    def test_only_what_can_be_known(self):
+        for found, key in ((None, 'titleSort'), ((), 'titleSort'), (range(500), 'titleSort'), ((1,), 'rating')):
+            self.assertEqual(self.start(key, found), (None, False))
+
+
+class EmptyCastTests(unittest.TestCase):
+    def test_the_page_knows_before_the_row_is_emptied(self):
+        page, order = MagicMock(), []
+        page.setProperty.side_effect = lambda name, value: order.append((name, value))
+        page.getControl.return_value.reset.side_effect = lambda: order.append('reset')
+        with patch.object(details.xbmcgui, 'ListItem', MagicMock(), create=True):
+            details.Details.fill_cast(page, [])
+            details.Details.fill_cast(page, [{'name': 'A'}])
+        self.assertEqual(order, [('no_cast', '1'), 'reset', ('no_cast', ''), 'reset'])
 
 
 class VersionTests(unittest.TestCase):

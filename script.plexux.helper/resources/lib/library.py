@@ -49,6 +49,8 @@ L_DROPDOWN, G_DROPDOWN, I_DROPDOWN = 700, 710, 711
 LETTERS = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 COLS = 6
 ID_LIMIT = 400               # Plex results up to this size are matched exactly by id
+START_LIMIT = 200            # up to this size the first titles are sorted here (start_of)
+ARTICLE = re.compile(r'^(the|an?) ')          # Kodi leaves them out as well when it sorts
 DD_ROW, DD_ROWS = 60, 12
 # TMDb Helper's blurred backgrounds: since 6.22 (2026-11) in Kodi's temp folder, before in its add-on data. Looking
 # only in the old place found nothing after the update: every page asked TMDb Helper again (a new interpreter)
@@ -493,19 +495,36 @@ class Library(xbmcgui.WindowXMLDialog):
         self.setProperty('loading', '1')
         self._loading_since = time.time()
         self._reset_pos = reset
-        path = self.build_path(view, meta)
+        path = view.get('path') or self.build_path(view, meta)
         if path != self.getProperty('path'):
-            self.show_first(path)
+            self.show_first(path, view.get('start'))
             self.setProperty('path', path)
+
+    def prepared(self, view):
+        """Everything about a collection or category that takes time, asked for while the page before it still fades away."""
+        view['path'] = self.build_path(view, self.meta[view['type']])
+        view['start'] = self.start_of(view)
+        return view
+
+    def start_of(self, view):
+        """[kind, ids] of the first titles in the order Kodi will put them in: a page that opens for the first time is not
+        in FIRST yet and stayed empty until Kodi had read it (0.4 s)."""
+        key, desc = view['sort']
+        if key not in ('titleSort', 'originallyAvailableAt') or not 0 < len(view.get('found') or ()) <= START_LIMIT:
+            return None
+        with store.connect() as db:
+            items = [i for i in store.by_plex_ids(db, view['found']) if i['type'] in (store.MOVIE, store.SHOW)]
+        items.sort(key=lambda i: ('' if key == 'titleSort' else i['premiered'][:4], ARTICLE.sub('', i['sort'].lower())), reverse=desc)
+        return [items[0]['type'], [i['id'] for i in items[:FIRST_TITLES]]] if items else None
 
     # ---------------- first titles
     def _first_key(self):
         return f"{self.getProperty('path')} {self.getProperty('sortby')} {self.getProperty('sortorder')}"
 
-    def show_first(self, path):
+    def show_first(self, path, start=None):
         """The titles this listing started with the last time are there at once, Kodi's own listing follows."""
         self.setProperty('first', '')
-        known = FIRST.load().get(f"{path} {self.getProperty('sortby')} {self.getProperty('sortorder')}")
+        known = FIRST.load().get(f"{path} {self.getProperty('sortby')} {self.getProperty('sortorder')}") or start
         if not known:
             return
         kind, ids = known
@@ -527,6 +546,7 @@ class Library(xbmcgui.WindowXMLDialog):
             if self.getFocusId() == L_FIRST:
                 place = max(self.getControl(L_FIRST).getSelectedPosition(), 0)
                 xbmc.executebuiltin(f'SetFocus({L_GRID},{place},absolute)')
+                self._reset_pos = False
             self.setProperty('first', '')
         FIRST.keep(self._first_key(), store.MOVIE if self.view['type'] == 'movie' else store.SHOW, ids)
 
@@ -534,6 +554,7 @@ class Library(xbmcgui.WindowXMLDialog):
         typ = meta['kodi']
         rules = [{'field': 'tag', 'operator': 'is', 'value': [sections()[self.section]['title']]}]
         f = view.get('filter')
+        view['found'] = view.get('ids')
         if view.get('ids') is not None:
             rules.append(self.id_rule(view['ids'], typ))
         elif f:
@@ -541,7 +562,7 @@ class Library(xbmcgui.WindowXMLDialog):
                 field, op, value = LIVE[f['filter']]
                 rules.append({'field': field, 'operator': op, 'value': value})
             else:
-                ids = self.plex_ids(meta, f)
+                ids = view['found'] = self.plex_ids(meta, f)
                 if ids is not None:
                     rules.append(self.id_rule(ids, typ))
                 elif f['filter'] == 'decade':
@@ -599,12 +620,25 @@ class Library(xbmcgui.WindowXMLDialog):
             self.setProperty('loading', '')
             self.setProperty('empty', '' if lis else S.get(S.NOTHING_HERE))
 
-    def open_collection(self, pos):
-        self._pushed_from = 'collections'
-        self.stack.append(None)
-        self.show_collection(self.collections[pos])
+    def open_page(self, page, view):
+        """A collection or category over the page it is on; Back returns there."""
+        ready = {}
+
+        def show():
+            self._pushed_from = page
+            self.stack.append(None)
+            self.show_view(ready)
+            self.focus_grid()
+        self.swap(show, head=True, ahead=lambda: ready.update(self.prepared(view())))
+
+    def focus_grid(self):
+        self.setFocusId(L_FIRST if self.getProperty('first') == '1' else L_GRID)
 
     def show_collection(self, c):
+        self.show_view(self.prepared(self.collection_view(c)))
+        self.focus_grid()
+
+    def collection_view(self, c):
         try:
             ids = sets.members(c['rk'])
         except Exception as exc:
@@ -612,9 +646,7 @@ class Library(xbmcgui.WindowXMLDialog):
             ids = []
         # Plex collection order: release date (0), title (1), custom (2, not available in Kodi: by year)
         sort = ('titleSort', False) if str(c.get('sort_mode')) == '1' else ('originallyAvailableAt', False)
-        self.show_view({'page': 'grid', 'header': c['title'], 'filter': None, 'ids': ids, 'sort': sort,
-                        'type': self.kind})
-        self.setFocusId(L_GRID)
+        return {'page': 'grid', 'header': c['title'], 'filter': None, 'ids': ids, 'sort': sort, 'type': self.kind}
 
     # ---------------- categories
     def show_categories(self):
@@ -653,14 +685,10 @@ class Library(xbmcgui.WindowXMLDialog):
         ctrl.addItems(lis)
         self.setProperty('empty', '' if lis else S.get(S.NOTHING_HERE))
 
-    def open_category(self, pos):
-        c = self.categories[pos]
-        self._pushed_from = 'categories'
-        self.stack.append(None)
-        # like Plex: the library, filtered by the genre
-        self.show_view({'page': 'grid', 'header': c['title'], 'ids': None, 'sort': ('titleSort', False),
-                        'type': self.kind, 'filter': {'filter': 'genre', 'value': c['key'], 'label': c['title']}})
-        self.setFocusId(L_GRID)
+    def category_view(self, c):
+        """Like Plex: the library, filtered by the genre."""
+        return {'page': 'grid', 'header': c['title'], 'ids': None, 'sort': ('titleSort', False), 'type': self.kind,
+                'filter': {'filter': 'genre', 'value': c['key'], 'label': c['title']}}
 
     # ---------------- input
     def onAction(self, action):
@@ -712,11 +740,11 @@ class Library(xbmcgui.WindowXMLDialog):
             if title:
                 self.open_details(*title)
         elif cid == L_COLLECTIONS:
-            pos = self.getControl(L_COLLECTIONS).getSelectedPosition()
-            self.swap(lambda: self.open_collection(pos), head=True)
+            chosen = self.collections[self.getControl(L_COLLECTIONS).getSelectedPosition()]
+            self.open_page('collections', lambda: self.collection_view(chosen))
         elif cid == L_CATEGORIES:
-            pos = self.getControl(L_CATEGORIES).getSelectedPosition()
-            self.swap(lambda: self.open_category(pos), head=True)
+            chosen = self.categories[self.getControl(L_CATEGORIES).getSelectedPosition()]
+            self.open_page('categories', lambda: self.category_view(chosen))
         elif cid == L_LETTERS:
             self.jump(LETTERS[self.getControl(L_LETTERS).getSelectedPosition()])
         elif cid in (B_FILTER, B_TYPE, B_SORT):
@@ -732,18 +760,21 @@ class Library(xbmcgui.WindowXMLDialog):
             if TAB_IDS[cid] != self.tab:
                 self.swap(lambda: self.show_tab(TAB_IDS[cid]))
 
-    def swap(self, change, head=False):
-        """Page changes without jumps: fade the content out, change it, wait until Kodi has filled the new
-        listing (and moved to its first title), fade it back in."""
+    def swap(self, change, head=False, ahead=None):
+        """Page changes without jumps: fade the content out, change it, wait until the first titles are there or Kodi has
+        filled the new listing (and moved to its first title), fade it back in. ahead: runs during the fade."""
+        began = time.monotonic()
         self.setProperty('fade', '1')
         if head:
             self.setProperty('fadehead', '1')
-        xbmc.sleep(110)
         try:
+            if ahead:
+                ahead()
+            xbmc.sleep(max(1, 110 - int((time.monotonic() - began) * 1000)))
             change()
             end = time.time() + 2.5
-            while time.time() < end and (self.getProperty('loading') == '1' or self._reset_pos):
-                xbmc.sleep(50)
+            while time.time() < end and self.getProperty('first') != '1' and (self.getProperty('loading') == '1' or self._reset_pos):
+                xbmc.sleep(20)
             xbmc.sleep(60)
         finally:
             self.setProperty('fade', '')
