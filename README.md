@@ -2,7 +2,13 @@
 
 <p align="center"><b>Plex on Kodi, the way Plex feels. Only faster.</b></p>
 
-<p align="center"><img src="docs/walkthrough.webp" alt="A walk through PlexUX: Movies, Anime and TV Shows, a film page, the library, a collection, Attack on Titan with five stars, its seasons and the player" width="896"></p>
+<p align="center"><img src="docs/browse.webp" alt="From Home to Movies, into Dune: Part Two and back, on to Anime and TV Shows, through the library and into a collection" width="896"></p>
+
+<p align="center"><b>Look around.</b> Movies, Anime, TV Shows, the library, a collection.</p>
+
+<p align="center"><img src="docs/watch.webp" alt="Typing ATT finds Attack on Titan. Five stars, season 1, an episode, play, Skip intro and the controls" width="896"></p>
+
+<p align="center"><b>Find it, rate it, watch it.</b> Three letters, five stars, play.</p>
 
 <p align="center"><i>Filmed on the box itself. Not sped up.</i></p>
 
